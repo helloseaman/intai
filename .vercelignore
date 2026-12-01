@@ -1,0 +1,10 @@
+demo/backend/.secrets
+demo/backend/node_modules
+demo/backend/test
+demo/backend/tools
+demo/backend/_smoke.js
+demo/backend/start.bat
+demo/data/runtime.json
+docs
+deliverables
+.git

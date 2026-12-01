@@ -1,0 +1,208 @@
+classDiagram
+    class Config {
+        +number PORT
+        +string FRONTEND_DIR
+        +string DATA_DIR
+        +string AI_MODE
+        +number MATERIAL_MIN_SCORE_DEFAULT
+        +string ATTRIBUTION
+        +string DISCLAIMER
+        +Object REGION_CODE_MAP
+        +Object EVENTS
+    }
+    class CommonUtil {
+        +ok(data, msg) Resp
+        +fail(code, msg, data) Resp
+        +ERROR_CODES Object
+        +randomId(prefix) string
+        +readJson(path) Object
+        +writeJsonAtomic(path, obj) void
+    }
+    class Store {
+        -Object seed
+        -RuntimeData data
+        -Event[] eventBuffer
+        +init() void
+        +getSeed() Object
+        +getMaterials(filter) Material[]
+        +getMaterialByKey(key) Material
+        +getMaterialById(id) Material
+        +upsertMaterial(m) void
+        +getTopics(type) Topic[]
+        +addAuditLog(log) void
+        +getAuditLogs() AuditLog[]
+        +appendEvent(e) void
+        +getEvents(filter) Event[]
+        +getConfig() Object
+        +setConfig(k, v) void
+        +flush() void
+    }
+    class AuthService {
+        -string SECRET
+        +hashPassword(pwd) string
+        +verifyPassword(pwd, hash) boolean
+        +signToken(user) string
+        +verifyToken(token) Object
+        +preHandler(req, reply) void
+    }
+    class StaticRoute {
+        +register(app) void
+        -resolveSafe(urlPath) string
+        -mime(ext) string
+    }
+    class SensitiveWords {
+        +string[] WORDS
+        +check(text) CheckResult
+    }
+    class AuditService {
+        +checkMaterial(material) CheckResult
+        +checkComment(text) CheckResult
+        -log(result, reason, hitWords) void
+    }
+    class Prompt {
+        +Object REQUIRED_FIELDS
+        +Object CP_RULES
+        +buildSystemPrompt(contentType) string
+        +renderToText(structured, contentType) string
+    }
+    class SpecValidator {
+        +validate(contentType, data, ctx) ValidationResult
+        +validateWithRetry(ctx, generateFn, maxRetry) Material
+        -cp1Year(data) boolean
+        -cp2Place(data) boolean
+        -cp3Dynasty(data) boolean
+        -cp4Poem(data) boolean
+        -cp5Region(data) boolean
+        -logFail(contentType, missing) void
+    }
+    class AiProvider {
+        +generate(ctx) Promise~Object~
+        -select() MockProvider|HttpProvider
+    }
+    class MockProvider {
+        +generate(ctx) Promise~Object~
+        -fromSeed(key) Object
+        -byTemplate(key, contentType) Object
+    }
+    class HttpProvider {
+        +generate(ctx) Promise~Object~
+        -callApi(prompt) string
+        -withTimeout(ms) Promise
+    }
+    class RecommendService {
+        +match(keyword) Material
+        +matchByTags(tags) Material
+        +calcScore(material) number
+        +eliminate(material) void
+    }
+    class QueryService {
+        +resolve(query) QueryResult
+        +byPoint(pointCode) QueryResult
+        -fallback(keyword) QueryResult
+    }
+    class InteractionService {
+        +like(id, userToken) Result
+        +rate(id, userToken, score) Result
+        +collect(id, userToken) Result
+        +comment(id, userToken, content) Result
+    }
+    class TopicService {
+        +list(type) Topic[]
+        +create(t) Topic
+        +update(id, t) Topic
+        +remove(id) void
+        +sort(ids) void
+        -checkPermanentLimit() void
+    }
+    class AdminService {
+        +login(u, p) string
+        +listMaterials(filter) Page
+        +offline(id) void
+        +restore(id) void
+        +listAuditLogs(page) Page
+        +getConfig() Object
+        +setConfig(k, v) void
+    }
+    class EventService {
+        +Object EVENTS
+        +track(name, props, req) void
+        -injectCommon(props, req) Object
+    }
+    class PublicRoutes {
+        +register(app) void
+    }
+    class AdminRoutes {
+        +register(app) void
+    }
+    class Material {
+        +string id
+        +string sourceKey
+        +string content_type
+        +Object structured
+        +boolean material_valid
+        +string content
+        +number status
+        +boolean recommend
+        +string[] likedUsers
+        +Comment[] comments
+    }
+    class Topic {
+        +number id
+        +string type
+        +number sort
+        +boolean enabled
+        +string sourceKey
+    }
+    class AuditLog {
+        +string id
+        +string result
+        +string reason
+    }
+    class Event {
+        +string id
+        +string name
+        +string ts
+        +Object props
+    }
+
+    Config <.. Store : 读取
+    Config <.. AuthService : 读取
+    Config <.. SpecValidator : 字典/CP规则
+    CommonUtil <.. Store : 原子IO
+    CommonUtil <.. PublicRoutes : 响应包装
+    CommonUtil <.. AdminRoutes : 响应包装
+    Store "1" o-- "*" Material : 管理
+    Store "1" o-- "*" Topic : 管理
+    Store "1" o-- "*" AuditLog : 管理
+    Store "1" o-- "*" Event : 管理
+    Material "1" *-- "*" Comment : 内嵌
+    SensitiveWords <.. AuditService : 使用
+    AuditService ..> Store : 写日志
+    Prompt <.. SpecValidator : 字段/CP/渲染
+    Prompt <.. AiProvider : 约束
+    AiProvider <|.. MockProvider : 实现
+    AiProvider <|.. HttpProvider : 实现
+    SpecValidator --> AiProvider : 编排重试(≤2)
+    SpecValidator ..> EventService : ai_spec_validate_fail
+    QueryService --> RecommendService : 命中
+    QueryService --> AiProvider : 未命中生成
+    QueryService --> SpecValidator : 规范校验
+    QueryService --> AuditService : 入库前审核
+    QueryService ..> Store : 入库
+    QueryService ..> EventService : 全链路埋点
+    RecommendService --> Store : 读/淘汰
+    InteractionService --> Store : 去重/更新
+    InteractionService --> AuditService : 评论审核
+    InteractionService ..> EventService : 互动埋点
+    TopicService --> Store : CRUD
+    TopicService ..> EventService : 话题埋点
+    AdminService --> Store : 管理
+    AdminService --> AuthService : 登录
+    AdminService ..> EventService : 后台埋点
+    AuthService <.. AdminRoutes : preHandler
+    StaticRoute <.. server : 注册
+    PublicRoutes --> QueryService : 调用
+    PublicRoutes --> InteractionService : 调用
+    PublicRoutes --> TopicService : 调用
+    PublicRoutes --> EventService : POST /api/event
+    AdminRoutes --> AdminService : 调用

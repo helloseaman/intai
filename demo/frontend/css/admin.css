@@ -1,0 +1,165 @@
+/* 后台 4 页共用：登录卡 / 导航 / 面板 / 筛选 / 表格 / 分页 / 表单
+   视觉方案：与前台同一套纸/墨/线，状态色 1=苔绿 / 3=朱砂 / 0=鎏金 / 2=墨；不重排流程、不新增接口。 */
+
+.km-login-wrap {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--km-paper);
+}
+.km-login-card {
+  width: min(400px, 92vw);
+  padding: 32px;
+  border: 1px solid var(--km-line);
+  border-radius: var(--km-radius);
+  background: var(--km-panel);
+  box-shadow: 0 8px 24px rgba(23, 42, 50, .10);
+}
+.km-login-card h1 {
+  margin: 0;
+  color: var(--km-ink);
+  font-family: var(--km-serif);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+}
+.km-login-sub { margin: 4px 0 24px; text-align: center; color: var(--km-muted); font-size: 12px; }
+.km-login-card label { display: block; margin: 14px 0 6px; font-size: 13px; color: var(--km-muted); }
+.km-login-card input {
+  width: 100%;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--km-line);
+  border-radius: var(--km-radius);
+  outline: none;
+  color: var(--km-ink);
+  background: var(--km-panel);
+}
+.km-login-card input:focus { border-color: var(--km-primary); box-shadow: 0 0 0 2px rgba(47, 107, 138, .22); }
+.km-login-btn { width: 100%; margin-top: 22px; height: 42px; font-size: 15px; }
+.km-login-tip { margin-top: 14px; color: var(--km-muted); font-size: 12px; text-align: center; }
+.km-login-back { display: block; margin-top: 20px; text-align: center; font-size: 12px; }
+
+.km-admin-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 0 24px;
+  min-height: 56px;
+  background: var(--km-paper);
+  border-bottom: 1px solid var(--km-line);
+  color: var(--km-ink);
+}
+.km-admin-brand { font-family: var(--km-serif); font-size: 16px; font-weight: 600; color: var(--km-ink); }
+.km-admin-nav { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.km-admin-nav a { color: var(--km-muted); font-size: 13px; padding: 6px 0; }
+.km-admin-nav a.active { color: var(--km-primary); font-weight: 500; border-bottom: 2px solid var(--km-primary); }
+.km-btn-sm { min-height: 36px; padding: 4px 10px; font-size: 12px; }
+
+.km-admin-main { display: flex; flex-direction: column; gap: 24px; padding: 20px 24px 40px; }
+.km-admin-panel {
+  padding: 18px;
+  background: var(--km-panel);
+  border: 1px solid var(--km-line);
+  border-radius: var(--km-radius);
+  box-shadow: none;
+}
+.km-admin-panel h1 {
+  margin: 0 0 16px;
+  font-family: var(--km-serif);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--km-ink);
+}
+.km-admin-panel h2 {
+  margin: 0 0 14px;
+  font-family: var(--km-serif);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--km-ink);
+}
+
+.km-filter-bar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+.km-filter-bar select, .km-filter-bar input {
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--km-line);
+  border-radius: var(--km-radius);
+  background: var(--km-panel);
+  color: var(--km-ink);
+}
+.km-filter-bar select:focus, .km-filter-bar input:focus { border-color: var(--km-primary); box-shadow: 0 0 0 2px rgba(47, 107, 138, .22); outline: none; }
+
+/* 表格允许横滚，但用右侧刻线与内阴影提示「还有内容」 */
+.km-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border-right: 1px solid var(--km-line);
+  box-shadow: inset -14px 0 14px -14px rgba(47, 107, 138, .28);
+  scrollbar-color: var(--km-primary) var(--km-paper);
+  padding-bottom: 2px;
+}
+.km-table { width: 100%; border-collapse: collapse; min-width: 720px; font-size: 13px; }
+.km-table th, .km-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--km-line);
+  text-align: left;
+  white-space: nowrap;
+}
+.km-table th { background: var(--km-paper); color: var(--km-ink); font-weight: 600; border-bottom: 1px solid var(--km-ink); }
+.km-table tbody tr:hover { background: rgba(47, 107, 138, .05); }
+.km-table .km-td-clip { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.km-table .km-actions { display: flex; gap: 6px; }
+.km-table .km-btn { min-height: 36px; padding: 4px 10px; font-size: 12px; }
+
+.km-status-tag {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1px solid currentColor;
+  border-radius: var(--km-radius);
+  background: transparent;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.km-status-1 { color: var(--km-moss); }
+.km-status-3 { color: var(--km-accent); }
+.km-status-0 { color: var(--km-gold); }
+.km-status-2 { color: var(--km-ink); }
+
+.km-pagination { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 14px; color: var(--km-muted); font-size: 13px; }
+
+.km-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 18px; }
+.km-form-grid label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--km-muted); }
+.km-form-grid label.full, .km-form-actions.full { grid-column: 1 / -1; }
+.km-form-grid input, .km-form-grid select {
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--km-line);
+  border-radius: var(--km-radius);
+  color: var(--km-ink);
+  background: var(--km-panel);
+}
+.km-form-grid input:focus, .km-form-grid select:focus { border-color: var(--km-primary); box-shadow: 0 0 0 2px rgba(47, 107, 138, .22); outline: none; }
+.km-form-actions { display: flex; gap: 10px; margin-top: 6px; }
+.km-config-panel { max-width: 720px; }
+.km-config-panel form { margin-top: 16px; }
+.km-config-panel label { display: block; margin-bottom: 8px; font-weight: 600; color: var(--km-ink); }
+.km-config-row { display: flex; gap: 12px; align-items: center; }
+.km-config-row input { height: 40px; width: 180px; max-width: 100%; padding: 0 12px; border: 1px solid var(--km-line); border-radius: var(--km-radius); color: var(--km-ink); background: var(--km-panel); }
+
+@media (max-width: 980px) {
+  .km-form-grid { grid-template-columns: 1fr; }
+  .km-admin-main { padding: 12px; }
+}
+@media (max-width: 620px) {
+  .km-login-card { padding: 24px; }
+  .km-admin-header { padding: 0 14px; }
+  .km-admin-main { padding: 12px; gap: 18px; }
+  .km-form-actions .km-btn { flex: 1 1 120px; }
+  .km-config-row { flex-wrap: wrap; }
+  .km-config-row input { width: 100%; }
+}

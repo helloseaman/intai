@@ -1,0 +1,32 @@
+sequenceDiagram
+  participant U as 用户
+  participant B as 浏览器(localhost:8080)
+  participant F as Fastify static
+  participant V as VectorMapRenderer
+  participant G as china-geo.json
+  participant P as present_files 预览
+
+  rect rgb(235,245,255)
+  Note over U,V: 主方案 M1 —— 主视图立即显示
+  U->>B: 打开 localhost:8080
+  B->>F: GET /data/china-geo.json
+  F-->>B: 200 + 582KB GeoJSON
+  B->>V: VectorMapRenderer.init(container, geo)
+  V->>V: validate(35 要素 + 100000_JD)
+  V->>V: renderProvinces() / renderNineDashLine()
+  V->>V: renderCities(34+14) / renderKnowledgePoints(10)
+  V-->>U: 省界+城市+十段线+南海诸岛 立即呈现（无网络二次请求）
+  end
+
+  rect rgb(255,247,235)
+  Note over U,P: 增强 M2 —— present_files 真实瓦片 + 兜底
+  U->>P: present_files(合规增强页)
+  P->>P: runtime 替换占位符(仅本地展示)
+  P->>P: 加载 gljs(无 key, libraries=service)
+  alt 代理/瓦片就绪
+    P-->>U: 腾讯官方矢量底图 + 行政区服务 + 城市标注
+  else 4s 内未就绪
+    P->>V: fallbackToVector() 内联 GeoJSON
+    V-->>U: 离线矢量图兜底，永不白屏
+  end
+  end

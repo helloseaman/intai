@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>管理员登录 · 课外知识地图</title>
+  <link rel="stylesheet" href="/css/common.css">
+  <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body data-page="login">
+  <div class="km-login-wrap">
+    <form class="km-login-card" id="loginForm">
+      <h1>课外知识地图</h1>
+      <p class="km-login-sub">管理后台 · Demo</p>
+      <label for="username">用户名</label>
+      <input id="username" type="text" autocomplete="username" value="admin">
+      <label for="password">密码</label>
+      <input id="password" type="password" autocomplete="current-password" placeholder="Demo 默认 admin123">
+      <button id="loginBtn" class="km-btn km-btn-primary km-login-btn" type="submit">登录</button>
+      <div class="km-login-tip">Demo 默认账号：admin / admin123</div>
+      <a class="km-login-back" href="/">← 返回前台首页</a>
+    </form>
+  </div>
+  <!-- F-34 全站统一 footer，由 api.js mountFooter() 注入 -->
+  <div id="km-footer"></div>
+  <script src="/js/api.js"></script>
+  <script src="/js/admin.js"></script>
+</body>
+</html>

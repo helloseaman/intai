@@ -1,0 +1,131 @@
+%% 英太文脉 · 商用能力启用增量类图（配套 docs/22-商用能力启用架构设计.md）
+%% 仅描述三项增量能力新增/扩展的类；V2.0 基线类图见 docs/class-diagram.mermaid
+classDiagram
+    class ConfigSwitches {
+        +string MAP_PROVIDER
+        +boolean COLLECTOR_ENABLED
+        +string ASSET_STORAGE_PROVIDER
+        +string AMAP_SERVICE_HOST
+        +string KM_CLIENT_KEY
+        +string[] COVER_URL_WHITELIST
+    }
+    class SecretBox {
+        +encrypt(plain) Object
+        +decrypt(payload) string
+        +save(name, plain) string
+        +load(name) string
+        +fingerprint(name) string
+    }
+    class MapKeyService {
+        +readJsApiKey() string
+        +readSecurityJsCode() string
+        +issueKeyCipher() KeyCipher
+    }
+    class KeyCipher {
+        +number v
+        +string alg
+        +string iv
+        +string tag
+        +string data
+    }
+    class SdkConfigRoute {
+        +getSdkConfig() SdkConfig
+        +getBuildings(provider) FeatureCollection
+    }
+    class AmapProxyRoute {
+        +proxy(req) Response
+        +checkPathWhitelist(path) boolean
+        +rateLimit(ip, traceId) boolean
+        +appendJscode(query) string
+    }
+    class MapProvider {
+        <<interface>>
+        +init(opts) void
+        +getZoom() number
+        +setCenter(lng, lat) void
+        +onBuildingClick(cb) void
+        +getMpp() number
+        +destroy() void
+        +toProviderLngLat(lng, lat) number[]
+        +normalizeZoom(z) number
+        +enforceCompliance() void
+        +unwrapClick(e) object
+    }
+    class AmapProvider {
+        -AMap.Map instance
+    }
+    class BaiduProviderStub {
+        +NOT_IMPLEMENTED() void
+    }
+    class MapKeyClient {
+        +decryptJsApiKey(cipher, keyB64) string
+    }
+    class CollectorScheduler {
+        +start() void
+        +runOnce(topicId) void
+        +stop() void
+    }
+    class CollectorPipeline {
+        +normalize(raw, source) Item
+        +dedupe(item) DedupeResult
+        +compliance(item) boolean
+        +ingest(item) void
+    }
+    class Normalize {
+        +normalize(raw, source) Item
+        +makeSourceKey(item) string
+        +makeCacheKeys(item) string[]
+        +makeRouteCode(item) string
+    }
+    class RecommendService {
+        +match(keyword) Material
+        +top20ByHeat(candidates) Item[]
+    }
+    class AdminRoute {
+        +manualCollect(body) Result
+        +takedown(body) Result
+    }
+    class AssetStorage {
+        <<interface>>
+        +capabilities() Object
+        +exists(key) Promise
+        +put(key, bytes, meta) Promise
+        +getUrl(key, opts) Promise
+        +remove(key, opts) Promise
+        +getMeta(key) Promise
+    }
+    class R2AssetStorage {
+        -S3Client client
+        +headObject(key) Object
+        +multipartPut(key, bytes) Object
+        +presign(key, opts) string
+        +cachePurge(shaPrefix) void
+    }
+    class S3ClientFactory {
+        +createS3Client(creds) S3Client
+    }
+    class Transcoder {
+        <<interface>>
+        +submit(key, profile, opts) Promise
+        +status(taskId) Promise
+        +cancel(taskId) Promise
+    }
+
+    ConfigSwitches --> SecretBox : 读密文箱
+    SdkConfigRoute --> MapKeyService : issueKeyCipher
+    MapKeyService --> SecretBox : load('map')
+    MapKeyService --> KeyCipher : 产出
+    SdkConfigRoute --> KeyCipher : 下发
+    AmapProxyRoute --> SecretBox : load('map').securityJsCode
+    AmapProxyRoute --> ConfigSwitches : AMAP_SERVICE_HOST
+    MapProvider <|.. AmapProvider : 实现
+    MapProvider <|.. BaiduProviderStub : 保留不实现
+    AmapProvider --> MapKeyClient : 解密 JS Key
+    CollectorScheduler --> CollectorPipeline : 编排
+    CollectorPipeline --> Normalize : normalize
+    Normalize --> RecommendService : 三键入库
+    AdminRoute --> CollectorPipeline : 手工录入
+    AdminRoute --> RecommendService : 下架联动
+    AssetStorage <|.. R2AssetStorage : 实现(provider=r2)
+    R2AssetStorage --> S3ClientFactory : 懒加载
+    AssetStorage <|.. Transcoder : 并列门面(仍空)

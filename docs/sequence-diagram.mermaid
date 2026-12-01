@@ -1,0 +1,91 @@
+sequenceDiagram
+    autonumber
+    actor U as 访客学生
+    participant P as index.js / detail.js
+    participant API as api.js
+    participant R as publicRoutes
+    participant Q as queryService
+    participant REC as recommendService
+    participant AI as ai/provider
+    participant V as specValidator
+    participant A as auditService
+    participant W as sensitiveWords
+    participant E as eventService
+    participant S as store(runtime.json)
+
+    rect rgb(235,245,255)
+    Note over U,S: 链路 A · 关键词提问（F-03/F-04/F-05/F-06/F-07/F-08）
+    U->>P: 输入关键词「长征」提交
+    P->>API: track(search_query_submit) + POST /api/material/query
+    API->>E: POST /api/event → 落 search_query_submit
+    API->>R: fetch {keyword,userToken,sessionId}
+    R->>Q: resolve({keyword})
+    Q->>REC: match(keyword) 查 sourceKey/route.keywords
+    alt 推荐池命中且 status=1 & recommend
+        REC-->>Q: Material(material_valid=true)
+        Q->>E: track(material_recommend_hit)
+    else 未命中（F-04 硬规则才转 AI）
+        Q->>E: track(ai_generate_start)
+        Q->>AI: generate({keyword, contentType, ctx}) → 结构化对象
+        AI-->>Q: structured draft
+        Q->>V: validateWithRetry(ctx, generateFn, 2)
+        V->>V: 必填字段 + CP-1~CP-5 校验
+        alt 字段缺失且重试≤2 补全
+            V->>AI: 带 missing_fields 回喂重生成
+            AI-->>V: 补全后 structured
+        end
+        alt 仍缺字段
+            V->>E: track(ai_spec_validate_fail{missing_fields})
+            Q-->>R: {fallback:true, msg:"暂时无法生成，请更换关键词重试"}
+        else 规范通过
+            V->>V: renderToText(structured) → content, material_valid=true
+            Q->>A: checkMaterial(content)
+            A->>W: check(text)
+            alt 审核通过
+                W-->>A: {pass:true}
+                A->>E: track(audit_pass)
+                Q->>S: upsertMaterial(status=1,recommend=true,structured)
+                S->>S: flush() 原子落盘
+                Q->>E: track(ai_generate_success)
+            else 敏感词命中
+                W-->>A: {pass:false,hitWords}
+                A->>E: track(audit_reject)
+                Q->>REC: matchByTags(tags)
+                alt 近似素材
+                    REC-->>Q: 近似(guessYouLike=true)
+                else 无
+                    Q-->>R: {fallback:true, msg友好提示}
+                end
+            end
+        end
+    end
+    R-->>API: {code:200,msg,data}
+    API-->>P: 解包 data
+    P->>E: track(material_detail_view{material_id,content_type,source:'keyword',material_valid:true})
+    P->>P: routeCode → L.polyline 逐段动画 + map_region_code 命中则省份脉冲(1.2s×3s)
+    P->>P: 进详情 + 写 localStorage 最近浏览(F-35)
+    end
+
+    rect rgb(240,255,240)
+    Note over U,S: 链路 B · 地图点位点击（F-02/F-04/F-10/CP-5）
+    U->>P: 点击点位「西安」
+    P->>API: track(map_point_click) + GET /api/material/point/xian
+    API->>E: POST /api/event → 落 map_point_click
+    API->>R: fetch
+    R->>Q: byPoint('xian')
+    Q->>S: getSeed().points 定位 → province → REGION_CODE_MAP → map_region_code
+    Q->>REC: match('西安')
+    alt 命中
+        REC-->>Q: Material(seed 快照, material_valid=true)
+        Q->>E: track(material_recommend_hit)
+    else 未命中
+        Q->>AI: generate({key:'西安',contentType:'geo_point'})
+        Q->>V: validateWithRetry(...) → CP-5 校验 map_region_code ∈ REGION_CODE_MAP
+        Q->>A: checkMaterial → S:upsert/flush → E:track(audit_pass)
+    end
+    Q-->>R: {material, point, province, map_region_code, fromPool}
+    R-->>API: {code:200,data}
+    API-->>P: 解包
+    P->>P: map_region_code 命中→省份文字脉冲+光圈(未命中不误闪) → 详情(TTS)
+    P->>E: track(material_detail_view{source:'point',material_valid:true})
+    end

@@ -1,0 +1,108 @@
+- generic [ref=e1]:
+  - banner [ref=e2]:
+    - generic [ref=e3]:
+      - text: 课外知识地图
+      - generic [ref=e4]: 英太文脉 · Demo
+    - generic [ref=e5]:
+      - textbox "输入关键词查询知识（如：长征、唐朝）" [active] [ref=e6]: 霍去病
+      - button "查询" [ref=e7] [cursor=pointer]
+  - main [ref=e8]:
+    - generic [ref=e9]:
+      - generic "知识地图（离线权威矢量中国地图）" [ref=e36]:
+        - img "中国行政区矢量地图（含十段线与南海诸岛）" [ref=e37]:
+          - generic [ref=e39]:
+            - generic [ref=e76]:
+              - generic [ref=e77]: 北京（首都）
+              - generic [ref=e83]: 石家庄
+              - generic [ref=e92]: 沈阳
+              - generic [ref=e95]: 长春
+              - generic [ref=e98]: 哈尔滨
+              - generic [ref=e101]: 上海
+              - generic [ref=e110]: 合肥
+              - generic [ref=e113]: 福州
+              - generic [ref=e116]: 南昌
+              - generic [ref=e122]: 郑州
+              - generic [ref=e128]: 长沙
+              - generic [ref=e131]: 广州
+              - generic [ref=e134]: 南宁
+              - generic [ref=e137]: 海口
+              - generic [ref=e140]: 重庆
+              - generic [ref=e146]: 贵阳
+              - generic [ref=e149]: 昆明
+              - generic [ref=e152]: 拉萨
+              - generic [ref=e155]: 西安
+              - generic [ref=e158]: 兰州
+              - generic [ref=e164]: 银川
+              - generic [ref=e167]: 乌鲁木齐
+            - generic [ref=e221]:
+              - generic [ref=e222] [cursor=pointer]
+              - generic [ref=e226] [cursor=pointer]
+              - generic [ref=e230] [cursor=pointer]
+              - generic [ref=e234] [cursor=pointer]
+              - generic [ref=e238] [cursor=pointer]
+              - generic [ref=e242] [cursor=pointer]
+              - generic [ref=e246] [cursor=pointer]
+              - generic [ref=e250] [cursor=pointer]
+              - generic [ref=e254] [cursor=pointer]
+              - generic [ref=e258] [cursor=pointer]
+            - generic [ref=e262]:
+              - generic [ref=e263]: 山西省
+              - generic [ref=e264]: 内蒙古自治区
+              - generic [ref=e265]: 黑龙江省
+              - generic [ref=e266]: 江苏省
+              - generic [ref=e267]: 湖北省
+              - generic [ref=e268]: 四川省
+              - generic [ref=e269]: 西藏自治区
+              - generic [ref=e270]: 青海省
+        - generic [ref=e271]:
+          - button "放大地图" [ref=e272] [cursor=pointer]: ＋
+          - generic [ref=e273]: 100%
+          - button "缩小地图" [disabled] [ref=e274]: －
+          - button "复位地图" [ref=e275] [cursor=pointer]: 复位
+        - button "地图图例，悬停或聚焦查看详情" [ref=e276]:
+          - generic [aria-hidden]:
+            - generic: 图例
+      - generic: 行政区划数据：阿里云 DataV.GeoAtlas ｜ 国界以自然资源部标准地图为准 ｜ 审图号：待甲方送审取得后填写（格式参考 GS(2026)1191号，不得冒用）
+    - complementary [ref=e12]:
+      - generic [ref=e13]:
+        - heading "常驻话题 最多 6 个" [level=2] [ref=e14]
+        - generic [ref=e277]:
+          - button "中国文化之最（诗词） 盘点中国诗词史上的「最」：最长、最早、最豪放……" [ref=e278] [cursor=pointer]:
+            - generic [ref=e279]: 中国文化之最（诗词）
+            - generic [ref=e280]: 盘点中国诗词史上的「最」：最长、最早、最豪放……
+          - button "中国城市之最（地理文化类） 海拔最高、纬度最北、历史最久的城市，一图看懂。" [ref=e281] [cursor=pointer]:
+            - generic [ref=e282]: 中国城市之最（地理文化类）
+            - generic [ref=e283]: 海拔最高、纬度最北、历史最久的城市，一图看懂。
+          - button "中国帝王之最（历史类） 在位最长、寿命最长、最年轻登基的帝王都是谁？" [ref=e284] [cursor=pointer]:
+            - generic [ref=e285]: 中国帝王之最（历史类）
+            - generic [ref=e286]: 在位最长、寿命最长、最年轻登基的帝王都是谁？
+      - generic [ref=e15]:
+        - heading "今日钩子 按日期取模" [level=2] [ref=e16]
+        - button "今日一城：西安 十三朝古都，丝绸之路起点，古称长安。" [ref=e288] [cursor=pointer]:
+          - generic [ref=e289]: 今日一城：西安
+          - generic [ref=e290]: 十三朝古都，丝绸之路起点，古称长安。
+  - dialog [aria-hidden]:
+    - complementary:
+      - generic:
+        - generic:
+          - generic: 素材速览 · 地图联动
+          - heading [level=2]: 素材标题
+        - button: ×
+      - generic: 推荐池命中
+      - generic:
+        - generic:
+          - button: 查看详情
+          - button: 朗读
+          - button: 复制链接
+  - dialog "不定期话题" [ref=e291]:
+    - generic [ref=e293]:
+      - button "关闭" [ref=e294] [cursor=pointer]: ×
+      - heading "跟着长征路线看山河" [level=3] [ref=e295]
+      - paragraph [ref=e296]: 一条路线，串起十余省份的山河与历史。
+      - button "去看看" [ref=e297] [cursor=pointer]
+  - contentinfo [ref=e18]:
+    - generic [ref=e19]:
+      - button "隐私政策" [ref=e20] [cursor=pointer]
+      - button "未成年人保护说明" [ref=e21] [cursor=pointer]
+    - generic [ref=e22]: 行政区划数据：阿里云 DataV.GeoAtlas ｜ 国界以自然资源部标准地图为准 ｜ 审图号：待甲方送审取得后填写（格式参考 GS(2026)1191号，不得冒用）
+    - generic [ref=e23]: 经纬度按种子数据标注未做坐标纠偏；生成式 AI 备案 / ICP / 地图审图由甲方自理。

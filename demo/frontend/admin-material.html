@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>素材管理 · 课外知识地图后台</title>
+  <link rel="stylesheet" href="/css/common.css">
+  <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body data-page="material">
+  <header class="km-admin-header">
+    <span class="km-admin-brand">课外知识地图 · 管理后台</span>
+    <nav class="km-admin-nav">
+      <a href="/admin-material.html" class="active">素材管理</a>
+      <a href="/admin-topic.html">话题管理</a>
+      <a href="/admin-config.html">系统配置</a>
+      <a href="/">前台首页</a>
+      <button id="logoutBtn" class="km-btn km-btn-sm" type="button">退出登录</button>
+    </nav>
+  </header>
+
+  <main class="km-admin-main">
+    <section class="km-admin-panel">
+      <h1>素材管理</h1>
+      <div class="km-filter-bar">
+        <select id="filterType" aria-label="类型">
+          <option value="">全部类型</option>
+          <option value="keyword">keyword</option>
+          <option value="map_point">map_point</option>
+          <option value="topic">topic</option>
+        </select>
+        <select id="filterStatus" aria-label="状态">
+          <option value="">全部状态</option>
+          <option value="1">通过</option>
+          <option value="0">待审</option>
+          <option value="2">驳回</option>
+          <option value="3">下架</option>
+        </select>
+        <select id="filterRecommend" aria-label="推荐池">
+          <option value="">全部推荐池</option>
+          <option value="true">在推荐池</option>
+          <option value="false">不在推荐池</option>
+        </select>
+        <input id="filterStart" type="date" aria-label="开始日期">
+        <input id="filterEnd" type="date" aria-label="结束日期">
+        <button id="filterBtn" class="km-btn km-btn-primary" type="button">查询</button>
+      </div>
+
+      <div id="materialLoading" class="km-state km-state-loading hidden">列表加载中…</div>
+      <div id="materialEmpty" class="km-state km-state-empty hidden">暂无素材数据</div>
+      <div id="materialError" class="km-state km-state-error hidden">
+        <span>列表加载失败</span>
+        <button id="materialRetry" class="km-btn" type="button">重试</button>
+      </div>
+
+      <div class="km-table-wrap" id="materialTableWrap">
+        <table class="km-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>标题</th>
+              <th>类型</th>
+              <th>content_type</th>
+              <th>均分</th>
+              <th>点赞</th>
+              <th>状态</th>
+              <th>推荐池</th>
+              <th>创建时间</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="materialTableBody"></tbody>
+        </table>
+      </div>
+      <div class="km-pagination">
+        <button id="prevPage" class="km-btn km-btn-sm" type="button">上一页</button>
+        <span id="pageInfo">第 1 页 / 共 1 页（0 条）</span>
+        <button id="nextPage" class="km-btn km-btn-sm" type="button">下一页</button>
+      </div>
+    </section>
+
+    <section class="km-admin-panel">
+      <h2>审核日志</h2>
+      <div id="auditEmpty" class="km-state km-state-empty hidden">暂无审核日志</div>
+      <div class="km-table-wrap">
+        <table class="km-table">
+          <thead><tr><th>时间</th><th>来源</th><th>对象</th><th>结果</th><th>原因</th></tr></thead>
+          <tbody id="auditTableBody"></tbody>
+        </table>
+      </div>
+      <div class="km-pagination">
+        <button id="auditPrev" class="km-btn km-btn-sm" type="button">上一页</button>
+        <span id="auditPageInfo">第 1 页（0 条）</span>
+        <button id="auditNext" class="km-btn km-btn-sm" type="button">下一页</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- F-34 全站统一 footer，由 api.js mountFooter() 注入 -->
+  <div id="km-footer"></div>
+  <script src="/js/api.js"></script>
+  <script src="/js/admin.js"></script>
+</body>
+</html>

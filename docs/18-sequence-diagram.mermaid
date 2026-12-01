@@ -1,0 +1,72 @@
+%% 英太文脉 · 增量时序图（配套 docs/18-增量架构设计与任务分解.md）
+%% V2.0 基线时序图见 docs/sequence-diagram.mermaid
+sequenceDiagram
+    autonumber
+    actor U as 学生
+    participant IX as index.js
+    participant API as api.js
+    participant VM as vector-map.js
+    participant TAB as 新tab detail.js
+    participant R as publicRoutes
+    participant TR as trace中间件
+    participant DB as km_demo.events
+
+    Note over U,DB: 链路 A · 详情新tab + trace 贯通
+    U->>IX: 点击 #openDetailBtn / #drawerDetailBtn
+    IX->>API: getTraceId() → T1
+    IX->>IX: 构造 params(id/source/region/code/trace=T1)
+    IX->>IX: 虚拟<a target=_blank rel=noopener>.click()
+    Note over IX,TAB: 新tab 复制 sessionStorage(含 km_trace_id=T1)
+    TAB->>TAB: params.trace 回写 sessionStorage（兜底）
+    TAB->>API: api.get('/api/material/:id')
+    API->>TR: X-Trace-Id: T1
+    API->>R: GET /api/material/:id
+    R-->>API: {code:200,data:Material}
+    API-->>TAB: data（含 material_valid）
+    alt material_valid=true
+        TAB->>TAB: 渲染正文 + OG meta + 地图闪动(region/code)
+        TAB->>API: track(material_detail_view{material_valid:true})
+    else material_valid=false / 40401
+        TAB->>TAB: 显示空态，不渲染正文，不上报有效view
+    end
+    API->>TR: POST /api/event X-Trace-Id: T1
+    TR->>DB: events(trace_id=T1, name=material_detail_view)
+
+    Note over U,DB: 链路 B · 楼栋标注展示（方案D）
+    U->>IX: 滚轮放大 / 点击自有POI
+    IX->>VM: zoomAt→view.scale 增长至≥10 (LOD L4)
+    VM->>API: GET /api/map/buildings?bbox=（若未加载）
+    API-->>VM: FeatureCollection(audit_status=1)
+    VM->>VM: renderBuildings(): BuildingProjection(ppm=1.5) 投影轮廓/POI
+    VM->>VM: 网格抽稀 → _addLabel(building) → _layoutLabels 避让
+    VM->>VM: _updateScaleReadout(): 0.67 m/px · ≈Z18
+    U->>VM: 点击楼栋(data-material-id)
+    VM->>IX: onPointClick/openMaterialDrawer→新tab(同链路A)
+
+    Note over U,DB: 链路 C · 采集入库 + 匹配优先
+    participant SC as scheduler
+    participant F as fetcher(RSS/API)
+    participant N as normalize
+    participant D as dedupe
+    participant C as compliance
+    participant A as auditService
+    participant ST as store门面
+    participant Q as queryService
+    participant REC as recommendService
+    SC->>SC: runOnce() 按 cron(默认02:00) / 手动补跑
+    SC->>F: fetch(白名单A级来源, 遵守robots/Crawl-delay)
+    F-->>SC: raw items
+    SC->>N: normalize(raw,source) → 统一Schema
+    N->>D: check(content_hash/simhash)
+    alt 重复(同hash)
+        D-->>SC: duplicate → 跳过（幂等）
+    else 近似(海明≤3)
+        D-->>SC: near_duplicate → 人工队列，不入库
+    else 新增
+        D->>C: apply(版权字段/未授权不落地)
+        C->>A: checkMaterial(敏感词机审)
+        A->>ST: upsertMaterial(source=collected,status=待发布)
+        ST-->>SC: material_id → 人工确认后置 recommend=true
+    end
+    Q->>REC: match(keyword) 命中预制池
+    REC-->>Q: Material(source=collected) → material_recommend_hit

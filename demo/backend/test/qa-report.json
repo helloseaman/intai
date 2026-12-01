@@ -1,0 +1,302 @@
+{
+  "total": 49,
+  "passed": 49,
+  "failed": 0,
+  "passRate": "100.0%",
+  "results": [
+    {
+      "group": "1. 地图数据与静态资源",
+      "name": "TC01 GET /api/map/points：10点位+1路线+合规署名+regionCodeMap",
+      "status": "PASS",
+      "ms": 86
+    },
+    {
+      "group": "1. 地图数据与静态资源",
+      "name": "TC02 GET /：首页 HTML 可访问（含 F-34 footer 容器）",
+      "status": "PASS",
+      "ms": 7
+    },
+    {
+      "group": "1. 地图数据与静态资源",
+      "name": "TC03 GET /js/api.js：静态 JS 正确返回（text/javascript）",
+      "status": "PASS",
+      "ms": 5
+    },
+    {
+      "group": "1. 地图数据与静态资源",
+      "name": "TC04 静态资源路径穿越被拒绝（多种编码）",
+      "status": "PASS",
+      "ms": 7
+    },
+    {
+      "group": "1. 地图数据与静态资源",
+      "name": "TC05 GET /api/health：探活接口正常",
+      "status": "PASS",
+      "ms": 2
+    },
+    {
+      "group": "2. 推荐池命中与 F-04 硬规则",
+      "name": "TC06 POST /api/material/query keyword=长征：fromPool=true 且不触发 AI",
+      "status": "PASS",
+      "ms": 14
+    },
+    {
+      "group": "2. 推荐池命中与 F-04 硬规则",
+      "name": "TC07 keyword=红军（route.keywords）：经路线关键词命中推荐池",
+      "status": "PASS",
+      "ms": 10
+    },
+    {
+      "group": "2. 推荐池命中与 F-04 硬规则",
+      "name": "TC08 空关键词：40001 参数错误",
+      "status": "PASS",
+      "ms": 5
+    },
+    {
+      "group": "3. AI 结构化生成与规范校验",
+      "name": "TC09 keyword=明朝（seed 无）：fromPool=false，AI 生成 dynasty 且 material_valid=true",
+      "status": "PASS",
+      "ms": 50
+    },
+    {
+      "group": "3. AI 结构化生成与规范校验",
+      "name": "TC10 keyword=故宫：history_event + CP-1 年份自洽",
+      "status": "PASS",
+      "ms": 34
+    },
+    {
+      "group": "3. AI 结构化生成与规范校验",
+      "name": "TC11 keyword=李白诗：poem + CP-4 寿命自洽",
+      "status": "PASS",
+      "ms": 34
+    },
+    {
+      "group": "3. AI 结构化生成与规范校验",
+      "name": "TC12 keyword=洛阳（点位非 seed 素材）：geo_point + CP-5 区域码命中",
+      "status": "PASS",
+      "ms": 35
+    },
+    {
+      "group": "3. AI 结构化生成与规范校验",
+      "name": "TC13 __spec_fail__ 钩子：降级 fallback + 重试≤2 + ai_spec_validate_fail 含 founder",
+      "status": "PASS",
+      "ms": 31
+    },
+    {
+      "group": "3. AI 结构化生成与规范校验",
+      "name": "TC14 GET /api/material/:id：合法 id 返回素材、非法 id 返回 40401",
+      "status": "PASS",
+      "ms": 2
+    },
+    {
+      "group": "4. 地图点位点击闭环",
+      "name": "TC15 GET /api/material/point/xian：西安素材+province+610000",
+      "status": "PASS",
+      "ms": 3
+    },
+    {
+      "group": "4. 地图点位点击闭环",
+      "name": "TC16 GET /api/material/point/huanghelou：湖北 420000",
+      "status": "PASS",
+      "ms": 11
+    },
+    {
+      "group": "4. 地图点位点击闭环",
+      "name": "TC17 不存在的点位：40401",
+      "status": "PASS",
+      "ms": 1
+    },
+    {
+      "group": "5. CP 规范校验器与敏感词单测",
+      "name": "TC18 specValidator.validate：dynasty 缺 founder → missing_fields",
+      "status": "PASS",
+      "ms": 1
+    },
+    {
+      "group": "5. CP 规范校验器与敏感词单测",
+      "name": "TC19 specValidator.validate：CP-1 年份/距今不一致被拦截",
+      "status": "PASS",
+      "ms": 0
+    },
+    {
+      "group": "5. CP 规范校验器与敏感词单测",
+      "name": "TC20 specValidator.validate：CP-5 非法行政区码被拦截",
+      "status": "PASS",
+      "ms": 1
+    },
+    {
+      "group": "5. CP 规范校验器与敏感词单测",
+      "name": "TC21 sensitiveWords.check：命中与放行",
+      "status": "PASS",
+      "ms": 0
+    },
+    {
+      "group": "6. 互动幂等与评论审核",
+      "name": "TC22 点赞幂等：同一 userToken 点赞 2 次只 +1",
+      "status": "PASS",
+      "ms": 14
+    },
+    {
+      "group": "6. 互动幂等与评论审核",
+      "name": "TC23 评分越界：0 / 6 / 3.5 均返回 40001",
+      "status": "PASS",
+      "ms": 5
+    },
+    {
+      "group": "6. 互动幂等与评论审核",
+      "name": "TC24 评分合法：1~5 更新均分；同用户重复评分覆盖不累加",
+      "status": "PASS",
+      "ms": 22
+    },
+    {
+      "group": "6. 互动幂等与评论审核",
+      "name": "TC25 收藏切换：同一 userToken 切换 2 次回到初始状态",
+      "status": "PASS",
+      "ms": 22
+    },
+    {
+      "group": "6. 互动幂等与评论审核",
+      "name": "TC26 敏感词评论：41001 拦截、不落库、有 audit_reject + comment_blocked",
+      "status": "PASS",
+      "ms": 21
+    },
+    {
+      "group": "6. 互动幂等与评论审核",
+      "name": "TC27 正常评论成功 + 评论列表仅 status=1",
+      "status": "PASS",
+      "ms": 20
+    },
+    {
+      "group": "6. 互动幂等与评论审核",
+      "name": "TC28 空评论：40001",
+      "status": "PASS",
+      "ms": 1
+    },
+    {
+      "group": "7. 后台鉴权与管理",
+      "name": "TC29 未登录访问后台素材列表：40101",
+      "status": "PASS",
+      "ms": 2
+    },
+    {
+      "group": "7. 后台鉴权与管理",
+      "name": "TC30 错误账密登录：40101",
+      "status": "PASS",
+      "ms": 190
+    },
+    {
+      "group": "7. 后台鉴权与管理",
+      "name": "TC31 正确账密 admin/admin123：返回 token",
+      "status": "PASS",
+      "ms": 203
+    },
+    {
+      "group": "7. 后台鉴权与管理",
+      "name": "TC32 带 token 访问素材列表：200 且分页字段齐全",
+      "status": "PASS",
+      "ms": 4
+    },
+    {
+      "group": "7. 后台鉴权与管理",
+      "name": "TC33 伪造 token：40101",
+      "status": "PASS",
+      "ms": 1
+    },
+    {
+      "group": "7. 后台鉴权与管理",
+      "name": "TC34 PUT /api/admin/topics/sort 未被 /:id 吞掉：排序生效",
+      "status": "PASS",
+      "ms": 18
+    },
+    {
+      "group": "7. 后台鉴权与管理",
+      "name": "TC35 常驻话题启用 >6：第 7 个返回 40001，前台最多展示 6 个",
+      "status": "PASS",
+      "ms": 39
+    },
+    {
+      "group": "7. 后台鉴权与管理",
+      "name": "TC36 非法阈值：99 / -1 / abc 均返回 40001",
+      "status": "PASS",
+      "ms": 6
+    },
+    {
+      "group": "7. 后台鉴权与管理",
+      "name": "TC37 合法阈值：PUT 4.5 后 GET 即时生效",
+      "status": "PASS",
+      "ms": 16
+    },
+    {
+      "group": "7. 后台鉴权与管理",
+      "name": "TC38 审核日志可查（含评论驳回留痕）",
+      "status": "PASS",
+      "ms": 3
+    },
+    {
+      "group": "7. 后台鉴权与管理",
+      "name": "TC39 手动下架/恢复：下架后不再命中推荐池，恢复后再次命中",
+      "status": "PASS",
+      "ms": 43
+    },
+    {
+      "group": "8. 低分自动淘汰",
+      "name": "TC40 低分评分触发 F-24：recommend=false + material_score_evict 事件",
+      "status": "PASS",
+      "ms": 25
+    },
+    {
+      "group": "8. 低分自动淘汰",
+      "name": "TC41 管理员手动恢复低分素材（F-24 兜底）",
+      "status": "PASS",
+      "ms": 13
+    },
+    {
+      "group": "9. 埋点完整性与本地持久化",
+      "name": "TC42 POST /api/event：events[] 新增且公共字段齐全",
+      "status": "PASS",
+      "ms": 2
+    },
+    {
+      "group": "9. 埋点完整性与本地持久化",
+      "name": "TC43 runtime.json 合法 JSON 且变更字段可查",
+      "status": "PASS",
+      "ms": 16
+    },
+    {
+      "group": "9. 埋点完整性与本地持久化",
+      "name": "TC44 第八章埋点全链路事件齐全 + 公共字段存在",
+      "status": "PASS",
+      "ms": 1
+    },
+    {
+      "group": "10. 前端关键能力静态核验",
+      "name": "TC45 首页含 F-34 三入口与 F-33 今日卡标记",
+      "status": "PASS",
+      "ms": 2
+    },
+    {
+      "group": "10. 前端关键能力静态核验",
+      "name": "TC46 详情页含 OG / 最近浏览 / TTS / material_valid 埋点",
+      "status": "PASS",
+      "ms": 2
+    },
+    {
+      "group": "11. 缓存别名键与规范化命中",
+      "name": "TC47 buildCacheKeys：原始关键词与规范化关键词均进入缓存键",
+      "status": "PASS",
+      "ms": 0
+    },
+    {
+      "group": "11. 缓存别名键与规范化命中",
+      "name": "TC48 recommendService.match：cacheKeys 别名表述命中测试素材",
+      "status": "PASS",
+      "ms": 23
+    },
+    {
+      "group": "11. 缓存别名键与规范化命中",
+      "name": "TC49 normalizeKeyword：询问后缀「是谁」被剥离",
+      "status": "PASS",
+      "ms": 0
+    }
+  ]
+}

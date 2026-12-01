@@ -1,0 +1,75 @@
+classDiagram
+  class ChinaGeoData {
+    +FeatureCollection json
+    +provinceFeatures: Feature[]
+    +nineDashFeature: Feature
+    +southSeaIslands: Polygon[]
+    +validate() boolean
+    +getProvinces() Feature[]
+    +getNineDash() Feature
+  }
+  class Projection {
+    +width:number
+    +height:number
+    +project(lng, lat) Point
+    +fitBounds(features) void
+  }
+  class VectorMapRenderer {
+    +container:HTMLElement
+    +geo:ChinaGeoData
+    +proj:Projection
+    +renderProvinces() void
+    +renderNineDashLine() void
+    +renderCities(cities) void
+    +renderKnowledgePoints(points) void
+    +renderLegend() void
+    +bindTooltip() void
+    +destroy() void
+  }
+  class CityDataset {
+    +capitals: City[]
+    +tier12: City[]
+    +knowledge: City[]
+    +normalizeRegionName(name) string
+  }
+  class City {
+    +id:string
+    +name:string
+    +level:string
+    +lng:number
+    +lat:number
+    +region:string
+  }
+  class StaticDataHost {
+    +serveChinaGeo() Response
+  }
+  class FallbackGuard {
+    +timeoutMs:number
+    +detectMapReady() boolean
+    +fallbackToVector() void
+  }
+  class PresentFilesRuntime {
+    +serveLocalHtml() string
+    +replacePlaceholders(html) string
+  }
+  class TMapProxyPage {
+    +_TMapSecurityConfig:object
+    +initTMap() void
+    +renderDistricts() void
+    +onBootFailure() void
+  }
+  class KeyBasedMapPage {
+    +keyPlaceholder:string
+    +init() void
+    +showApplyGuide() void
+  }
+
+  ChinaGeoData "1" --> "1" VectorMapRenderer : 提供要素
+  VectorMapRenderer --> Projection : 坐标投影
+  VectorMapRenderer --> CityDataset : 读取城市点
+  CityDataset "1" --> "*" City : 包含
+  StaticDataHost ..> ChinaGeoData : HTTP serve(china-geo.json)
+  FallbackGuard --> VectorMapRenderer : 失败时回退
+  TMapProxyPage --> FallbackGuard : 启动自检
+  PresentFilesRuntime ..> TMapProxyPage : 占位符替换(仅本地展示)
+  KeyBasedMapPage <|-- TMapProxyPage : 非默认场景替代

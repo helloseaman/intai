@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>课外知识地图 · 英太文脉</title>
+  <meta name="description" content="面向中小学生的课外知识拓展平台 Demo：地图点位与关键词提问，发现历史、地理、诗词与通识知识。">
+  <link rel="stylesheet" href="/vendor/leaflet.css">
+  <link rel="stylesheet" href="/css/common.css">
+  <link rel="stylesheet" href="/css/index.css">
+  <link rel="stylesheet" href="/css/vector-map.css">
+</head>
+<body data-page="index">
+  <header class="km-header">
+    <div class="km-logo">课外知识地图 <small>英太文脉 · Demo</small></div>
+    <div class="km-search">
+      <input id="keyword" type="text" maxlength="50" autocomplete="off"
+             placeholder="输入关键词查询知识（如：长征、唐朝）">
+      <button id="searchBtn" class="km-btn km-btn-primary" type="button">查询</button>
+    </div>
+  </header>
+
+  <main class="km-main">
+    <section class="km-map-wrap">
+      <div id="map" class="km-map" aria-label="知识地图（离线权威矢量中国地图）"></div>
+      <!-- 合规署名：国界以自然资源部标准地图为准，审图号由甲方/法务补全 -->
+      <div class="km-attribution">行政区划数据：阿里云 DataV.GeoAtlas ｜ 国界以自然资源部标准地图为准 ｜ 审图号：待甲方送审取得后填写（格式参考 GS(2026)1191号，不得冒用）</div>
+      <div id="mapLoading" class="km-state km-state-loading hidden">地图加载中…</div>
+      <div id="mapError" class="km-state km-state-error hidden">
+        <span>底图或检索失败，请重试</span>
+        <button id="retryBtn" class="km-btn" type="button">重试</button>
+      </div>
+      <div id="noPermState" class="km-state km-state-forbidden hidden">无权限访问该内容</div>
+
+      <div id="queryResult" class="km-query-result hidden">
+        <button id="queryResultClose" class="km-query-result-close" type="button" aria-label="关闭结果卡片" title="关闭">×</button>
+        <div class="km-query-result-head">
+          <strong id="queryResultTitle">素材标题</strong>
+          <span id="queryResultBadge" class="km-badge">推荐池命中</span>
+        </div>
+        <p id="queryResultDesc" class="km-query-result-desc">正在准备内容…</p>
+        <div class="km-query-result-actions">
+          <button id="openDetailBtn" class="km-btn km-btn-primary" type="button">查看完整素材</button>
+          <span id="autoNavTip" class="km-tip">点击卡片查看素材详情</span>
+        </div>
+      </div>
+    </section>
+
+    <aside class="km-sidebar">
+      <div class="km-panel">
+        <h2 class="km-panel-title">常驻话题 <span class="km-panel-sub">最多 6 个</span></h2>
+        <div id="topicsPanel" class="km-topic-list"></div>
+        <div id="topicsEmpty" class="km-state km-state-empty hidden">暂无常驻话题</div>
+      </div>
+      <div class="km-panel">
+        <h2 class="km-panel-title">今日钩子 <span class="km-panel-sub">按日期取模</span></h2>
+        <div id="todayCard"></div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- 素材速览抽屉：点任意素材卡片从右侧滑出，不跳页；地图联动在 js/index.js 中复用 vectorMap -->
+  <div id="materialDrawer" class="km-drawer" role="dialog" aria-label="素材速览" aria-modal="false" aria-hidden="true">
+    <div id="drawerMask" class="km-drawer-mask"></div>
+    <aside class="km-drawer-panel">
+      <div class="km-drawer-head">
+        <div class="km-drawer-head-text">
+          <span class="km-drawer-eyebrow">素材速览 · 地图联动</span>
+          <h2 id="drawerTitle">素材标题</h2>
+        </div>
+        <button id="drawerClose" class="km-drawer-close" type="button" aria-label="关闭素材抽屉">×</button>
+      </div>
+      <div class="km-drawer-subhead">
+        <span id="drawerBadge" class="km-badge">推荐池命中</span>
+        <span id="drawerContentType" class="km-drawer-type"></span>
+      </div>
+      <div id="drawerMeta" class="km-drawer-meta"></div>
+      <div id="drawerBody" class="km-drawer-body"></div>
+      <div class="km-drawer-footer">
+        <div id="drawerMotionTip" class="km-drawer-tip"></div>
+        <div class="km-drawer-actions">
+          <button id="drawerDetailBtn" class="km-btn km-btn-primary" type="button">查看详情</button>
+          <button id="drawerSpeakBtn" class="km-btn" type="button">朗读</button>
+          <button id="drawerCopyBtn" class="km-btn" type="button">复制链接</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <div id="occasionalModal" class="km-modal hidden" role="dialog" aria-label="不定期话题">
+    <div class="km-modal-mask"></div>
+    <div class="km-modal-body">
+      <button id="occasionalClose" class="km-modal-close" type="button" aria-label="关闭">×</button>
+      <h3 id="occasionalTitle">不定期话题</h3>
+      <p id="occasionalDesc">为你推荐一条值得探索的知识线索。</p>
+      <button id="occasionalOpen" class="km-btn km-btn-primary" type="button">去看看</button>
+    </div>
+  </div>
+
+  <!-- F-34 全站统一 footer（隐私政策 / 未成年人保护说明 / 合规署名），由 api.js mountFooter() 注入 -->
+  <div id="km-footer"></div>
+
+  <script src="/vendor/leaflet.js"></script>
+  <script src="/js/api.js"></script>
+  <!-- 矢量地图内核优先加载；初始化失败时 index.js 回退原 Leaflet 离线网格 -->
+  <script src="/js/vector-map.js"></script>
+  <!-- 地图双轨：解密工具 + 部署期注入的封装密钥占位 + 适配器骨架；高德 SDK 标签由 amap 适配器动态注入，不在此写死 -->
+  <script src="/js/map-key.js"></script>
+  <script src="/js/km-client-config.js"></script>
+  <script src="/js/map-adapters/baidu.js"></script>
+  <script src="/js/map-adapters/tencent.js"></script>
+  <script src="/js/map-adapters/amap.js"></script>
+  <script src="/js/index.js"></script>
+</body>
+</html>

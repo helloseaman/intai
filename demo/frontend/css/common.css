@@ -1,0 +1,372 @@
+/* 全局共用：变量 / 重置 / 布局 / 按钮 / 卡片 / toast / footer / 四态 / 响应式
+   视觉方案：经纬朱印 · 测绘档案（冷素纸底 + 测绘细线 + 朱砂唯一强调）。
+   仅调整颜色、字号、尺寸、间距与排版；DOM 契约、事件绑定、接口与追踪保持不变。 */
+:root {
+  --km-ink: #172A32;
+  --km-paper: #F3F5F1;
+  --km-primary: #2F6B8A;
+  --km-primary-dark: #21495E;
+  --km-accent: #B23A2E;
+  --km-mineral: #2F6B8A;
+  --km-moss: #416B54;
+  --km-gold: #8A6A1F;
+  --km-bg: var(--km-paper);
+  --km-panel: #FAFBF8;
+  --km-text: var(--km-ink);
+  --km-muted: #4B5C62;
+  --km-border: rgba(23, 42, 50, .14);
+  --km-line: rgba(23, 42, 50, .14);
+  --km-shadow: 0 1px 2px rgba(23, 42, 50, .06);
+  --km-radius: 2px;
+  --km-serif: "Source Han Serif SC", "Noto Serif SC", "Songti SC", "SimSun", serif;
+  --km-sans: "Source Han Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --km-footer-h: 84px;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: var(--km-bg);
+  color: var(--km-text);
+  font-family: var(--km-sans);
+  font-size: 14px;
+  line-height: 1.6;
+  text-align: left;
+}
+
+a { color: var(--km-primary); text-decoration: none; }
+a:hover { text-decoration: underline; }
+button { font-family: inherit; cursor: pointer; }
+input, select, textarea { font-family: inherit; }
+
+.hidden { display: none !important; }
+
+/* 顶栏：纸底墨字，56px 压平，无渐变、无黄色 focus 光晕 */
+.km-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  height: 56px;
+  padding: 0 28px;
+  background: var(--km-paper);
+  border-bottom: 1px solid var(--km-line);
+  color: var(--km-ink);
+}
+.km-logo {
+  font-family: var(--km-serif);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+  color: var(--km-ink);
+}
+.km-logo small { display: block; font-family: var(--km-sans); font-size: 11px; font-weight: 400; color: var(--km-muted); }
+.km-search { display: flex; gap: 10px; flex: 1; max-width: 480px; }
+.km-search input {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--km-line);
+  border-radius: var(--km-radius);
+  outline: none;
+  font-size: 14px;
+  color: var(--km-ink);
+  background: var(--km-panel);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.km-search input::placeholder { color: var(--km-muted); }
+.km-search input:focus { border-color: var(--km-primary); box-shadow: 0 0 0 2px rgba(47, 107, 138, .22); }
+
+.km-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(240px, 20vw, 296px);
+  gap: 0;
+  padding: 0;
+  min-height: 0;
+}
+
+/* 按钮：2px 圆角，主按钮墨底纸字 */
+.km-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px solid var(--km-line);
+  border-radius: var(--km-radius);
+  background: var(--km-panel);
+  color: var(--km-ink);
+  font-size: 13px;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+.km-btn:hover:not(:disabled) { border-color: var(--km-primary); color: var(--km-primary); }
+.km-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.km-btn-primary { background: var(--km-ink); border-color: var(--km-ink); color: var(--km-paper); }
+.km-btn-primary:hover:not(:disabled) { background: var(--km-primary-dark); border-color: var(--km-primary-dark); color: var(--km-paper); }
+.km-btn-danger { background: var(--km-accent); border-color: var(--km-accent); color: var(--km-paper); }
+
+/* 面板：靠 1px 分隔线与留白分层，不用通用软阴影 */
+.km-panel, .km-detail-content-wrap, .km-interact-panel, .km-comment-section, .km-recent-section {
+  background: var(--km-panel);
+  border: 1px solid var(--km-line);
+  border-radius: var(--km-radius);
+  box-shadow: none;
+  padding: 16px;
+}
+.km-panel-title { margin: 0 0 12px; font-family: var(--km-serif); font-size: 18px; font-weight: 600; line-height: 1.35; color: var(--km-ink); }
+.km-panel-sub { color: var(--km-muted); font-size: 12px; font-weight: 400; }
+.km-tip { color: var(--km-muted); font-size: 12px; }
+.km-badge {
+  display: inline-block;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--km-moss);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.km-badge::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: 2px;
+}
+
+/* 四态：空 / 加载 / 错误 / 无权限 */
+.km-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 120px;
+  padding: 20px;
+  border: 1px dashed var(--km-line);
+  border-radius: var(--km-radius);
+  background: var(--km-panel);
+  color: var(--km-muted);
+  text-align: center;
+}
+.km-state-loading { color: var(--km-primary); }
+.km-state-loading::before {
+  content: '';
+  width: 26px;
+  height: 26px;
+  border: 3px solid rgba(47, 107, 138, .22);
+  border-top-color: var(--km-primary);
+  border-radius: 50%;
+  animation: kmSpin 0.8s linear infinite;
+}
+.km-state-error { color: var(--km-accent); border-color: rgba(178, 58, 46, .35); background: rgba(178, 58, 46, .04); }
+.km-state-empty { color: var(--km-muted); }
+.km-state-forbidden { color: var(--km-gold); border-color: rgba(138, 106, 31, .35); background: rgba(138, 106, 31, .05); }
+@keyframes kmSpin { to { transform: rotate(360deg); } }
+
+/* toast：深墨底纸字，2px 圆角，只淡入不位移 */
+.km-toast {
+  position: fixed;
+  left: 50%;
+  top: 72px;
+  transform: translateX(-50%);
+  z-index: 99999;
+  max-width: 80vw;
+  padding: 10px 18px;
+  border-radius: var(--km-radius);
+  background: var(--km-ink);
+  color: var(--km-paper);
+  font-size: 13px;
+  box-shadow: 0 4px 12px rgba(23, 42, 50, .18);
+  animation: kmToastIn 0.18s ease-out;
+}
+.km-toast-error { background: var(--km-accent); }
+@keyframes kmToastIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* 全局请求 loading：遮罩 + 居中卡片（所有 api.request 自动触发；文案/并发计数在 api.js 中保持不变） */
+.km-global-loading {
+  position: fixed;
+  inset: 0;
+  z-index: 99990;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(23, 42, 50, .26);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.22s ease, visibility 0.22s ease;
+}
+.km-global-loading.is-visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto; /* 遮罩可见时拦截背景交互 */
+}
+.km-global-loading-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: min(260px, 86vw);
+  max-width: 100%;
+  padding: 24px 22px 20px;
+  border: 1px solid var(--km-line);
+  border-radius: var(--km-radius);
+  background: var(--km-panel);
+  box-shadow: 0 8px 24px rgba(23, 42, 50, .12);
+  text-align: center;
+  opacity: 0.4;
+  transition: opacity 0.16s ease;
+}
+.km-global-loading.is-visible .km-global-loading-card { opacity: 1; }
+.km-think-icon { display: block; width: 72px; height: 72px; }
+.km-think-orbit { transform-origin: 40px 40px; animation: kmThinkSpin 1.5s linear infinite; }
+.km-think-star { transform-origin: 40px 40px; animation: kmThinkPulse 1.5s ease-in-out infinite; }
+.km-think-dot { animation: kmThinkGlow 1.5s ease-in-out infinite; }
+.km-think-dot:nth-of-type(3) { animation-delay: 0.18s; }
+.km-think-dot:nth-of-type(4) { animation-delay: 0.36s; }
+.km-global-loading-text {
+  color: var(--km-ink);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+@keyframes kmThinkSpin { to { transform: rotate(360deg); } }
+@keyframes kmThinkPulse {
+  0%, 100% { transform: scale(0.86); opacity: 0.7; }
+  50% { transform: scale(1.12); opacity: 1; }
+}
+@keyframes kmThinkGlow {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .km-think-orbit, .km-think-star, .km-think-dot { animation: none; }
+}
+
+/* footer：隐私 / 未保 / 合规署名 / 免责，全站固定可达（合规字串由 api.js 注入，逐字不改） */
+.km-footer {
+  padding: 14px 28px 18px;
+  border-top: 1px solid var(--km-line);
+  background: var(--km-paper);
+  color: var(--km-muted);
+  font-size: 12px;
+  line-height: 1.8;
+}
+.km-footer-links { display: flex; flex-wrap: wrap; gap: 18px; margin-bottom: 6px; }
+.km-footer-attribution { color: var(--km-muted); }
+.km-footer-disclaimer { color: var(--km-muted); }
+
+/* F-34 法律入口：button 开模态框，杜绝 <a> 死链 */
+.km-legal-btn {
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: var(--km-primary);
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.km-legal-btn:hover { color: var(--km-primary-dark); }
+.km-legal-modal { position: fixed; inset: 0; z-index: 950; display: flex; align-items: center; justify-content: center; }
+.km-legal-modal .km-modal-mask { position: absolute; inset: 0; background: rgba(23, 42, 50, .46); }
+.km-legal-modal-body {
+  position: relative;
+  z-index: 1;
+  width: min(640px, 92vw);
+  max-height: 82vh;
+  overflow-y: auto;
+  padding: 26px;
+  border: 1px solid var(--km-line);
+  border-radius: var(--km-radius);
+  background: var(--km-panel);
+  box-shadow: 0 12px 32px rgba(23, 42, 50, .16);
+}
+.km-legal-modal .km-modal-close {
+  position: absolute;
+  right: 12px;
+  top: 6px;
+  border: none;
+  background: transparent;
+  font-size: 24px;
+  color: var(--km-muted);
+}
+.km-legal-modal-body h3 { margin: 0 0 10px; font-family: var(--km-serif); font-size: 18px; font-weight: 600; color: var(--km-ink); }
+.km-legal-notice {
+  margin-bottom: 14px;
+  padding: 8px 12px;
+  border-left: 2px solid var(--km-accent);
+  background: rgba(178, 58, 46, .06);
+  color: var(--km-ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+.km-legal-content p { margin: 8px 0; line-height: 1.8; word-break: break-word; }
+.km-legal-content .km-legal-blank { height: 4px; }
+.km-legal-content .km-legal-quote {
+  padding: 8px 12px;
+  border-left: 2px solid var(--km-gold);
+  background: rgba(138, 106, 31, .06);
+  color: var(--km-ink);
+}
+
+/* 骨架屏 */
+.km-skeleton { padding: 24px; background: var(--km-panel); border: 1px solid var(--km-line); border-radius: var(--km-radius); }
+.km-skeleton-line { height: 16px; margin: 12px 0; border-radius: 2px; background: linear-gradient(90deg, rgba(23,42,50,.05) 25%, rgba(23,42,50,.09) 50%, rgba(23,42,50,.05) 75%); background-size: 200% 100%; animation: kmShimmer 1.3s linear infinite; }
+.km-skeleton-line.w60 { width: 60%; }
+.km-skeleton-line.w80 { width: 80%; }
+@keyframes kmShimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+/* 键盘焦点：2px 石青描边 + 2px offset，任何焦点环不被 header / 抽屉裁切 */
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
+  outline: 2px solid var(--km-primary);
+  outline-offset: 2px;
+}
+
+/* 点击区扩至 44×44：视觉尺寸保持不变，伪元素承接点击并冒泡到原控件 */
+.km-query-result-close, .km-drawer-close, .vm-zoom-btn, .vm-legend, .km-rate-stars button, .km-btn-sm, .km-modal-close, .km-legal-btn { position: relative; }
+.km-query-result-close::after, .km-drawer-close::after, .vm-zoom-btn::after, .vm-legend::after,
+.km-rate-stars button::after, .km-btn-sm::after, .km-modal-close::after, .km-legal-btn::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%);
+}
+
+@media (max-width: 980px) {
+  .km-main { grid-template-columns: 1fr; padding: 0; }
+  .km-header { padding: 0 14px; height: 56px; flex-wrap: nowrap; gap: 10px; }
+  .km-search { max-width: none; }
+  .km-footer { padding: 12px 14px 16px; }
+}
+
+/* 窄屏：字标与检索分两行，检索占满整行，避免 320/360px 下按钮被裁切 */
+@media (max-width: 400px) {
+  .km-header { flex-wrap: wrap; height: auto; min-height: 56px; padding: 8px 14px; row-gap: 8px; align-content: center; }
+  .km-search { order: 3; flex: 1 1 100%; }
+}
+
+/* 系统减弱动效：所有动画停止，但文字、高亮、结果终态仍可见 */
+@media (prefers-reduced-motion: reduce) {
+  .km-global-loading, .km-global-loading-card, .km-drawer-panel, .km-drawer-mask,
+  .km-toast, .km-btn, .km-search input { transition: none !important; }
+  .km-toast, .km-state-loading::before, .km-skeleton-line, .km-region-pulse,
+  .km-circle-glow, .km-route-line, .km-detail-region-flash,
+  .vm-province, .vm-flash circle, .vm-region-highlight, .vm-legend, .vm-legend-popover { animation: none !important; }
+  .km-region-pulse, .km-detail-region-flash, .vm-flash circle { opacity: 1 !important; }
+}

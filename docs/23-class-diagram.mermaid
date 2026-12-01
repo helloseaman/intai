@@ -1,0 +1,113 @@
+classDiagram
+    direction TB
+
+    class VercelHandler {
+        -Promise bootPromise
+        +ensureBoot() Promise
+        +handler(req, res) Promise
+    }
+    note for VercelHandler "api/index.js · 唯一 Vercel Node Function&lt;br/&gt;模块级单例装配，温实例复用&lt;br/&gt;失败可重试（bootPromise 置空）"
+
+    class ServerAssembly {
+        +FastifyInstance app
+        +setup() FastifyInstance
+        +start() Promise
+        +setupServerless() Promise
+        -registerRoutes() void
+        -registerRuntime() FastifyInstance
+    }
+    note for ServerAssembly "demo/backend/server.js&lt;br/&gt;setupServerless：await store.init + 注册路由&lt;br/&gt;不 listen、不启定时器&lt;br/&gt;trustProxy 由 KM_TRUST_PROXY=1 控制"
+
+    class StorePgMirror {
+        +Object data
+        +Object seed
+        +Promise writeQueue
+        +init() Promise
+        +getSeed() Object
+        +getMaterials(filter) Array
+        +getMaterialById(id) Object
+        +upsertMaterial(m) Object
+        +appendEvent(e) void
+        +getEvents(filter) Array
+        +startFlushTimer() void
+    }
+    note for StorePgMirror "data/store-pg-mirror.js&lt;br/&gt;serverless 下沿用：全量装载 + 写穿&lt;br/&gt;已知限制：多实例镜像短时不一致"
+
+    class StorePg {
+        +Pool pool
+        +getPool() Pool
+        +getMaterials(opts) Promise
+        +upsertMaterial(m) Promise
+        +appendEvent(e) Promise
+    }
+    note for StorePg "data/store-pg.js&lt;br/&gt;Pool max=5 idle 30s conn 30s stmt 20s&lt;br/&gt;连接串：PG_URL env &gt; 密文箱&lt;br/&gt;Neon 直连 + sslmode=require"
+
+    class MapSecrets {
+        +readMapSecret() Object
+        +readJsApiKey() string
+        +readSecurityJsCode() string
+    }
+    note for MapSecrets "utils/mapSecrets.js（本次改造）&lt;br/&gt;优先级：MAP_JS_API_KEY + MAP_SECURITY_JS_CODE env（成对）&gt; 密文箱&lt;br/&gt;与 PG_URL / AI_API_KEY 口径一致"
+
+    class SecretBox {
+        +load(name) string
+        +save(name, plain) string
+        +fingerprint(name) string
+    }
+    note for SecretBox "utils/secretBox.js（不改）&lt;br/&gt;Vercel 无 .secrets 时 load 返回空串"
+
+    class MapKeyService {
+        +issueKeyCipher() Object
+        -clientKeyBytes() Buffer
+    }
+
+    class AmapProxyRoutes {
+        +register(app) void
+        -rateLimit(ip, traceId) boolean
+        -appendJscode(query, jscode) string
+        -checkPathWhitelist(subPath) Object
+    }
+
+    class ConfigEnv {
+        +STORE_DRIVER
+        +PG_URL
+        +AI_API_KEY
+        +MAP_PROVIDER
+        +KM_CLIENT_KEY
+        +KM_TRUST_PROXY
+        +KM_TOKEN_SECRET
+        +AMAP_SERVICE_HOST
+    }
+    note for ConfigEnv "Vercel 项目环境变量注入&lt;br/&gt;密钥明文不落盘、不入库、不回显"
+
+    class StaticRoute {
+        +register(app) void
+        -resolveSafe(urlPath) string
+    }
+    note for StaticRoute "middleware/static.js&lt;br/&gt;Vercel 上 FRONTEND_DIR 不在函数包内&lt;br/&gt;静态资源由 outputDirectory 直出，此路由仅兜底 404"
+
+    class PublicRoutes {
+        +register(app) void
+    }
+
+    class AdminRoutes {
+        +register(app) void
+    }
+
+    VercelHandler --> ServerAssembly : setupServerless
+    ServerAssembly --> StaticRoute : registerRoutes
+    ServerAssembly --> PublicRoutes : registerRoutes
+    ServerAssembly --> AdminRoutes : registerRoutes
+    ServerAssembly --> AmapProxyRoutes : registerRoutes
+    ServerAssembly --> StorePgMirror : store.init
+    StorePgMirror --> StorePg : 全量装载 + 写穿
+    StorePg --> ConfigEnv : PG_URL 优先
+    StorePgMirror ..> SecretBox : seed 只读文件（includeFiles 打包）
+    MapKeyService --> MapSecrets : readJsApiKey
+    AmapProxyRoutes --> MapSecrets : readSecurityJsCode
+    MapSecrets --> ConfigEnv : env 优先（新增）
+    MapSecrets --> SecretBox : 回落密文箱
+    MapKeyService --> ConfigEnv : KM_CLIENT_KEY
+    PublicRoutes --> MapKeyService : GET /api/map/sdk-config
+    PublicRoutes --> StorePgMirror : 读镜像
+    AdminRoutes --> StorePgMirror : 读写镜像

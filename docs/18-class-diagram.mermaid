@@ -1,0 +1,103 @@
+%% 英太文脉 · 增量类图（配套 docs/18-增量架构设计与任务分解.md）
+%% 仅描述三项增量需求新增/扩展的类；V2.0 基线类图见 docs/class-diagram.mermaid
+classDiagram
+    class VectorMapRenderer {
+        +Object config
+        +Projection proj
+        +Object _view
+        +Array _labelDefs
+        +Array _anchors
+        +number MAX_SCALE
+        +render() void
+        +zoomAt(cx,cy,factor) void
+        +focusPoint(lat,lng,opts) void
+        +focusBuilding(b) void
+        +renderBuildings() void
+        +_applyView() void
+        +_layoutLabels() void
+        +_updateScaleReadout() void
+    }
+    class Projection {
+        +number scale
+        +number k
+        +fitBounds(features) void
+        +project(lng,lat) Point
+    }
+    class BuildingProjection {
+        +number lng0
+        +number lat0
+        +number ppm
+        +project(lng,lat) Point
+    }
+    class BuildingPoi {
+        +string id
+        +string adcode
+        +string name
+        +Object geometry
+        +string material_id
+        +number audit_status
+    }
+    class ScaleReadout {
+        +computeScaleReadout(proj,viewScale,svg,lat) Readout
+    }
+    class IndexPage {
+        +openDetail(source) void
+        +openDetailInNewTab(params) void
+        +openMaterialDrawer(material,opts) void
+        +bindEvents() void
+    }
+    class DetailPage {
+        +URLSearchParams params
+        +load() void
+        +trackDetailView() void
+        +maybeFlashRegion() void
+    }
+    class ApiLayer {
+        +getTraceId() string
+        +request(path,options) Promise
+        +track(name,props,extra) void
+        +showLoading() void
+    }
+    class CollectorScheduler {
+        +start() void
+        +runOnce(topicId) void
+        +stop() void
+    }
+    class CollectorPipeline {
+        +normalize(raw,source) Item
+        +check(item) DedupeResult
+        +apply(item) Item
+        +ingest(item) void
+    }
+    class RecommendService {
+        +match(keyword) Material
+        +matchByTags(tags) Material
+    }
+    class StoreFacade {
+        +upsertMaterial(m) Material
+        +getMaterials(filter) Material[]
+        +upsertBuildings(features) void
+        +getBuildings(filter) FeatureCollection
+        +upsertAsset(asset) void
+    }
+    class MaterialAsset {
+        +string asset_id
+        +string sha256
+        +string orig_key
+        +Object variant_keys
+        +string license_id
+    }
+
+    VectorMapRenderer "1" o-- "1" Projection
+    VectorMapRenderer "1" o-- "1" ScaleReadout
+    VectorMapRenderer "1" o-- "*" BuildingPoi : L4渲染
+    BuildingPoi ..> BuildingProjection : 局部米制投影
+    IndexPage --> VectorMapRenderer : focus/zoom
+    IndexPage --> ApiLayer : track/loading/trace
+    IndexPage ..> DetailPage : 新tab(id/source/region/code/trace)
+    DetailPage --> ApiLayer : request/track
+    CollectorScheduler --> CollectorPipeline : 编排
+    CollectorPipeline --> StoreFacade : ingest
+    CollectorPipeline ..> RecommendService : 进入预制池
+    StoreFacade "1" o-- "*" BuildingPoi
+    StoreFacade "1" o-- "*" MaterialAsset

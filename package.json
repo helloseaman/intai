@@ -1,0 +1,9 @@
+{
+  "name": "yingtai-km-vercel-root",
+  "private": true,
+  "description": "英太文脉 Vercel 部署根 package.json——仅为 @vercel/node(ncc) 打包 api/index.js 函数时提供依赖解析根（fastify 桥接 + pg 云数据库驱动），与 demo/backend/package.json 同版本口径；本地开发仍用 demo/backend 的 npm start，两份清单并存互不干扰",
+  "dependencies": {
+    "fastify": "^5.12.8",
+    "pg": "^8.23.1"
+  }
+}

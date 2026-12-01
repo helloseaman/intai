@@ -1,0 +1,70 @@
+sequenceDiagram
+    autonumber
+    participant U as 浏览器用户
+    participant CDN as Vercel Edge CDN
+    participant FN as api/index.js<br/>(Node Function)
+    participant APP as Fastify app<br/>(server.js 装配)
+    participant MIR as store-pg-mirror
+    participant PG as Neon PG<br/>(km_demo)
+    participant BOX as mapSecrets<br/>(env > 密文)
+    participant AMAP as 高德 webapi
+
+    Note over U,AMAP: 一、冷启动（每温实例一次）
+    U->>CDN: 首次请求 /api/health
+    CDN->>FN: invoke（无温实例）
+    FN->>FN: ensureBoot()：require server.js → setupServerless()
+    FN->>APP: await store.init()（pg 返回 Promise）
+    APP->>MIR: init()
+    MIR->>PG: getPool()（PG_URL env）+ 8 路 Promise.all 全量装载
+    Note right of PG: Neon 挂起唤醒 ~0.5s（免费层 5min 自动挂起）
+    PG-->>MIR: materials/topics/audit/events/cfg/admin/buildings/collect
+    MIR-->>APP: 镜像就绪
+    APP->>APP: registerRoutes（不 listen、不启定时器）+ await app.ready()
+    FN->>APP: app.server.emit('request', req, res)
+    APP-->>CDN: {code:200,data:{ok:true}}
+    CDN-->>U: JSON
+
+    Note over U,AMAP: 二、静态资源（不经函数）
+    U->>CDN: GET / · /css/*.css · /js/*.js · /data/china-geo.json
+    CDN-->>U: outputDirectory=demo/frontend 直出（零函数调用、零部署配额）
+
+    Note over U,AMAP: 三、地图 SDK 轨（amap）
+    U->>CDN: GET /api/map/sdk-config
+    CDN->>FN: rewrite /api/(.*) → /api（req.url 保留原始路径）
+    FN->>APP: emit
+    APP->>BOX: readJsApiKey()（MAP_JS_API_KEY env 优先）
+    BOX-->>APP: JS API Key
+    APP->>APP: mapKeyService AES-256-GCM(keyCipher)
+    APP-->>U: {provider:'amap', keyCipher, serviceHost:'/_AMapService'}
+    U->>AMAP: 动态 script src=webapi.amap.com/maps?key=<解密后 Key>（vendor_request 豁免）
+    AMAP-->>U: SDK onload → new AMap.Map
+
+    Note over U,AMAP: 四、_AMapService 代理（securityJsCode 服务端追加）
+    U->>CDN: GET /_AMapService/v3/place/text?key=xxx
+    CDN->>FN: rewrite /_AMapService/(.*) → /api（req.url 保留 /_AMapService/v3/...）
+    FN->>APP: emit
+    APP->>APP: app.all('/_AMapService/*') 命中（params.* = v3/place/text）
+    APP->>BOX: readSecurityJsCode()（MAP_SECURITY_JS_CODE env 优先）
+    APP->>APP: 令牌桶限流 + 剔除客户端 jscode + 服务端追加 &jscode=
+    APP->>AMAP: fetch https://restapi.amap.com/v3/place/text?...&jscode=<密>
+    AMAP-->>APP: 响应（文本脱敏防回显）
+    APP-->>U: 透传（no-store）
+
+    Note over U,AMAP: 五、写操作（写穿链路）
+    U->>CDN: POST /api/material/:id/like
+    CDN->>FN: invoke（温实例）
+    FN->>APP: emit（跳过 boot）
+    APP->>MIR: 同步更内存镜像（即时可见）
+    MIR->>MIR: _enqueue 串行写队列
+    MIR->>PG: UPDATE km_demo.materials ...（写穿）
+    Note over MIR,PG: serverless 下写完即由函数保持，<br/>Fluid 实例空闲约 300s 后回收
+    APP-->>U: {code:200}
+
+    Note over U,AMAP: 六、AI 生成（长耗时链路）
+    U->>CDN: POST /api/material/query {keyword}
+    CDN->>FN: invoke
+    FN->>APP: emit
+    APP->>APP: queryService.resolve → ai/httpProvider（AI_API_KEY env）
+    APP->>AMAP: 不涉及（调 open.bigmodel.cn，AI_TIMEOUT_MS=90s）
+    Note right of APP: maxDuration=300（Hobby 上限）≥ 90s 超时 + 重试，<br/>函数在响应返回后即可回收
+    APP-->>U: {code:200,data:{fallback:false}}

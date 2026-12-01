@@ -1,0 +1,166 @@
+/* 详情页：正文分段 / 互动区 / TTS 状态 / 评论区 / 最近浏览 / 行政区闪动
+   视觉方案：与首页同一套纸/墨/线；只换皮，结构、id、data-score 与事件绑定不动。 */
+
+.km-header-detail { justify-content: flex-start; gap: 18px; }
+.km-back { color: var(--km-ink); font-size: 14px; }
+.km-back:hover { color: var(--km-primary); }
+.km-header-title { font-family: var(--km-serif); font-size: 16px; font-weight: 600; color: var(--km-ink); }
+
+.km-detail-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-areas:
+    "content interact"
+    "comment comment"
+    "recent recent";
+  gap: 24px;
+  align-items: start;
+  padding: 20px 28px;
+  min-height: calc(100dvh - 56px - var(--km-footer-h, 84px));
+}
+.km-detail-content-wrap { grid-area: content; min-width: 0; }
+.km-interact-panel { grid-area: interact; }
+.km-comment-section { grid-area: comment; }
+.km-recent-section { grid-area: recent; }
+#skeleton, #emptyState, #errorState, #noPermState { grid-column: 1 / -1; }
+
+.km-detail-title {
+  margin: 0 0 14px;
+  color: var(--km-ink);
+  font-family: var(--km-serif);
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+/* TTS 工具带：上下 1px 细线，三按钮同形线框；播放中态朱砂描边而非整块橙底 */
+.km-tts-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 0;
+  margin-bottom: 16px;
+  border: 0;
+  border-top: 1px solid var(--km-line);
+  border-bottom: 1px solid var(--km-line);
+  border-radius: 0;
+  background: transparent;
+}
+.km-tts-label { color: var(--km-muted); font-size: 13px; }
+.km-tts-state { margin-left: auto; color: var(--km-muted); font-size: 13px; }
+.km-tts-state b { color: var(--km-primary); }
+.km-tts-bar .km-btn { min-height: 36px; }
+.km-tts-bar.is-playing #ttsPlay { background: transparent; border-color: var(--km-accent); color: var(--km-accent); }
+.km-tts-bar.is-paused #ttsPause { background: transparent; border-color: var(--km-accent); color: var(--km-accent); }
+
+/* 正文：逐段 textContent 渲染，保留空行节奏；随页面滚动，不再内嵌滚动条 */
+.km-detail-content {
+  max-width: 36em;
+  margin-inline: auto;
+  color: var(--km-ink);
+  font-size: 15px;
+  line-height: 1.8;
+}
+.km-detail-content p { margin: 0 0 10px; white-space: pre-wrap; word-break: break-word; }
+.km-detail-content p.km-para-head { font-weight: 600; color: var(--km-accent); }
+.km-detail-content p.km-para-blank { height: 6px; }
+
+.km-interact-panel h2, .km-comment-section h2, .km-recent-section h2 {
+  margin: 0 0 14px;
+  font-family: var(--km-serif);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--km-ink);
+}
+.km-interact-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
+.km-interact-row .km-btn { flex: 0 0 auto; }
+.km-rate-label, .km-share-label { width: 100%; color: var(--km-muted); font-size: 13px; }
+.km-rate-stars { display: flex; gap: 4px; }
+.km-rate-stars button {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--km-line);
+  border-radius: var(--km-radius);
+  background: var(--km-panel);
+  color: var(--km-ink);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.km-rate-stars button:hover, .km-rate-stars button.active {
+  background: rgba(178, 58, 46, .06);
+  color: var(--km-accent);
+  border-color: var(--km-accent);
+}
+.km-interact-row .km-tip { width: 100%; font-size: 12px; }
+
+.km-qrcode-box {
+  width: 100%;
+  min-height: 40px;
+  padding: 12px;
+  display: flex;
+  justify-content: center;
+  border: 1px dashed var(--km-line);
+  border-radius: var(--km-radius);
+  background: var(--km-panel);
+}
+.km-qrcode-box img { max-width: 100%; height: auto; }
+
+.km-comment-form { display: flex; gap: 10px; margin-bottom: 14px; }
+.km-comment-form input {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--km-line);
+  border-radius: var(--km-radius);
+  outline: none;
+  color: var(--km-ink);
+  background: var(--km-panel);
+}
+.km-comment-form input:focus { border-color: var(--km-primary); box-shadow: 0 0 0 2px rgba(47, 107, 138, .22); }
+.km-comment-list { display: flex; flex-direction: column; gap: 10px; }
+.km-comment-item { padding: 10px 12px; border-bottom: 1px solid var(--km-line); }
+.km-comment-item:last-child { border-bottom: none; }
+.km-comment-meta { color: var(--km-muted); font-size: 12px; margin-bottom: 4px; }
+.km-comment-text { word-break: break-word; }
+
+.km-recent-list { display: flex; flex-wrap: wrap; gap: 10px; }
+.km-recent-chip {
+  padding: 6px 12px;
+  border: 1px solid var(--km-line);
+  border-radius: var(--km-radius);
+  background: var(--km-panel);
+  color: var(--km-ink);
+  font-size: 12px;
+}
+.km-recent-chip:hover { border-color: var(--km-primary); color: var(--km-primary); }
+
+/* 地图点位命中的行政区闪动（详情页横幅版）：1.2s × 3 自动停；朱砂纸面 + 方角 + 扩散，时序不变 */
+.km-detail-region-flash {
+  position: fixed;
+  right: 26px;
+  top: 86px;
+  z-index: 800;
+  padding: 10px 18px;
+  border: 1px solid var(--km-accent);
+  border-radius: var(--km-radius);
+  background: var(--km-panel);
+  color: var(--km-accent);
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 1;
+  box-shadow: 0 0 0 0 rgba(178, 58, 46, .45);
+  animation: kmRegionBanner 1.2s ease-in-out 3;
+}
+@keyframes kmRegionBanner {
+  0% { opacity: .4; box-shadow: 0 0 0 0 rgba(178, 58, 46, .45); }
+  50% { opacity: 1; box-shadow: 0 0 0 16px rgba(178, 58, 46, 0); }
+  100% { opacity: .9; box-shadow: 0 0 0 0 rgba(178, 58, 46, 0); }
+}
+
+@media (max-width: 980px) {
+  .km-detail-main { grid-template-columns: 1fr; grid-template-areas: "content" "interact" "comment" "recent"; padding: 12px; gap: 18px; }
+}

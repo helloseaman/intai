@@ -1,0 +1,24 @@
+# 依赖
+node_modules/
+demo/backend/node_modules/
+
+# 本地密钥（密文也不入库，换机需重新注入）
+.secrets/
+demo/backend/.secrets/
+.env
+demo/backend/.env
+
+# 运行态数据（含埋点与用户互动）
+demo/data/runtime.json
+
+# 调试产物
+.playwright-cli/
+.edge-map-test*/
+.pgprobe/
+.workbuddy/
+
+# 交付物过程目录（506MB 评审截图/报告不入库；文档主件在 docs/）
+deliverables/
+
+# Vercel 本地链接元数据（Dashboard 网页部署产生，无需入库）
+.vercel/

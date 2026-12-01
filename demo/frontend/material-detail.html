@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>素材详情 · 课外知识地图</title>
+  <meta id="ogTitle" property="og:title" content="课外知识地图 · 素材详情">
+  <meta id="ogDesc" property="og:description" content="面向中小学生的课外知识拓展素材">
+  <meta property="og:type" content="article">
+  <meta id="ogUrl" property="og:url" content="http://localhost:8080/material-detail.html">
+  <meta id="ogImage" property="og:image" content="">
+  <link rel="stylesheet" href="/css/common.css">
+  <link rel="stylesheet" href="/css/detail.css">
+</head>
+<body data-page="detail">
+  <header class="km-header km-header-detail">
+    <a id="backLink" class="km-back" href="/">← 返回首页</a>
+    <div class="km-header-title">素材详情</div>
+  </header>
+
+  <main class="km-detail-main">
+    <div id="skeleton" class="km-skeleton">
+      <div class="km-skeleton-line w60"></div>
+      <div class="km-skeleton-line"></div>
+      <div class="km-skeleton-line w80"></div>
+      <div class="km-skeleton-line"></div>
+    </div>
+
+    <div id="emptyState" class="km-state km-state-empty hidden">素材不存在或已下架，<a href="/">返回首页</a></div>
+    <div id="errorState" class="km-state km-state-error hidden">
+      <span>加载失败，请重试</span>
+      <button id="retryBtn" class="km-btn" type="button">重试</button>
+    </div>
+    <div id="noPermState" class="km-state km-state-forbidden hidden">无权限访问该内容</div>
+
+    <div id="detailRoot" class="km-detail-root hidden">
+      <section class="km-detail-content-wrap">
+        <h1 id="materialTitle" class="km-detail-title">素材标题</h1>
+        <div class="km-tts-bar">
+          <span class="km-tts-label">朗读：</span>
+          <button id="ttsPlay" class="km-btn" type="button">播放</button>
+          <button id="ttsPause" class="km-btn" type="button">暂停</button>
+          <button id="ttsStop" class="km-btn" type="button">停止</button>
+          <span class="km-tts-state">状态：<b id="ttsStatus">就绪</b></span>
+        </div>
+        <article id="materialContent" class="km-detail-content"></article>
+      </section>
+
+      <aside class="km-interact-panel">
+        <h2>互动</h2>
+        <div class="km-interact-row">
+          <button id="likeBtn" class="km-btn km-btn-primary" type="button">点赞 <span id="likeCount">0</span></button>
+        </div>
+        <div class="km-interact-row">
+          <div class="km-rate-label">评分（1–5 星）：</div>
+          <div id="rateStars" class="km-rate-stars">
+            <button type="button" data-score="1">1</button>
+            <button type="button" data-score="2">2</button>
+            <button type="button" data-score="3">3</button>
+            <button type="button" data-score="4">4</button>
+            <button type="button" data-score="5">5</button>
+          </div>
+          <div id="rateInfo" class="km-tip">暂无评分</div>
+        </div>
+        <div class="km-interact-row">
+          <button id="collectBtn" class="km-btn" type="button">收藏</button>
+        </div>
+        <div class="km-interact-row">
+          <div class="km-share-label">分享：</div>
+          <button id="copyLinkBtn" class="km-btn" type="button">复制链接</button>
+          <button id="qrcodeBtn" class="km-btn" type="button">二维码</button>
+          <div id="qrcodeBox" class="km-qrcode-box hidden"></div>
+        </div>
+      </aside>
+    </div>
+
+    <section class="km-comment-section hidden" id="commentSection">
+      <h2>评论</h2>
+      <div class="km-comment-form">
+        <input id="commentInput" type="text" maxlength="500" placeholder="说点什么（违规内容将被拦截）">
+        <button id="commentBtn" class="km-btn km-btn-primary" type="button">提交</button>
+      </div>
+      <div id="commentList" class="km-comment-list"></div>
+      <div id="commentEmpty" class="km-state km-state-empty hidden">暂无评论</div>
+    </section>
+
+    <section class="km-recent-section">
+      <h2>最近浏览 <span class="km-panel-sub">仅本机保存，最多 3 条</span></h2>
+      <div id="recentList" class="km-recent-list"></div>
+    </section>
+  </main>
+
+  <!-- F-34 全站统一 footer（隐私政策 / 未成年人保护说明 / 合规署名），由 api.js mountFooter() 注入 -->
+  <div id="km-footer"></div>
+
+  <script src="/vendor/qrcode.min.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/detail.js"></script>
+</body>
+</html>

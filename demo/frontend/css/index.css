@@ -1,0 +1,358 @@
+/* 首页：地图舞台 / 测绘纸网格 / Leaflet 回退点位 / 索引栏 / 结果签 / 抽屉 / 弹窗
+   视觉方案：地图是主角，其余控件退到边缘成为旁注；仅换皮，不改任何交互与 class。 */
+
+.km-map-wrap { position: relative; min-width: 0; border-right: 1px solid var(--km-line); }
+.km-map {
+  height: calc(100dvh - 56px - var(--km-footer-h, 84px));
+  min-height: 480px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: hidden;
+}
+/* 离线占位底图：测绘纸细网格，零网络零密钥，严禁境外瓦片 */
+.km-map.leaflet-container {
+  background-color: var(--km-paper);
+  background-image:
+    linear-gradient(rgba(47, 107, 138, .055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(47, 107, 138, .055) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+.km-map .leaflet-control-attribution {
+  background: var(--km-panel);
+  font-size: 11px;
+  color: var(--km-muted);
+}
+
+/* 点位：divIcon（Leaflet 回退分支，class 与 hover 行为保留） */
+.km-point-icon { position: relative; width: 0; height: 0; }
+.km-point-dot {
+  position: absolute;
+  left: -7px;
+  top: -7px;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--km-panel);
+  border-radius: 50%;
+  background: var(--km-primary);
+  box-shadow: 0 1px 3px rgba(23, 42, 50, .18);
+}
+.km-point-label {
+  position: absolute;
+  left: 10px;
+  top: -9px;
+  white-space: nowrap;
+  padding: 1px 6px;
+  border-radius: var(--km-radius);
+  background: var(--km-panel);
+  border: 1px solid var(--km-line);
+  color: var(--km-ink);
+  font-size: 11px;
+}
+.km-point-icon:hover .km-point-dot { background: var(--km-accent); }
+
+/* 行政区闪动：周期 1.2s，共 3 次后自动停止；改为朱砂纸面 + 透明度/描边扩散，时序不变 */
+.km-region-pulse {
+  position: relative;
+  transform: translate(-50%, -50%);
+  padding: 4px 12px;
+  border: 1px solid var(--km-accent);
+  border-radius: var(--km-radius);
+  background: var(--km-panel);
+  color: var(--km-accent);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 0 0 0 rgba(178, 58, 46, .45);
+  animation: kmRegionPulse 1.2s ease-in-out 3;
+}
+@keyframes kmRegionPulse {
+  0% { opacity: .45; box-shadow: 0 0 0 0 rgba(178, 58, 46, .45); }
+  50% { opacity: 1; box-shadow: 0 0 0 14px rgba(178, 58, 46, 0); }
+  100% { opacity: .9; box-shadow: 0 0 0 0 rgba(178, 58, 46, 0); }
+}
+.km-circle-glow { animation: kmCircleGlow 1.2s ease-in-out 3; }
+@keyframes kmCircleGlow {
+  0% { fill-opacity: 0.32; stroke-width: 2; }
+  50% { fill-opacity: 0.06; stroke-width: 5; }
+  100% { fill-opacity: 0.20; stroke-width: 2; }
+}
+
+/* 路线描边动画：周期 1.2s × 3 次 */
+.km-route-line {
+  stroke: var(--km-accent);
+  stroke-dasharray: 7 5;
+  animation: kmRouteDash 1.2s linear 3;
+}
+@keyframes kmRouteDash { from { stroke-dashoffset: 36; } to { stroke-dashoffset: 0; } }
+
+/* 索引栏：目录 + 今日签；透明旁注，不发白卡 */
+.km-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+  padding: 20px 18px;
+  border-left: 1px solid var(--km-line);
+  background: var(--km-paper);
+}
+.km-topic-list { display: flex; flex-direction: column; gap: 10px; }
+.km-sidebar .km-panel { background: transparent; border: 0; border-radius: 0; box-shadow: none; padding: 0; }
+.km-sidebar .km-panel-title { padding-bottom: 10px; border-bottom: 1px solid var(--km-line); }
+.km-topic-card {
+  display: block;
+  width: 100%;
+  padding: 10px 8px;
+  border: 0;
+  border-left: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+.km-topic-card:hover { background: rgba(47, 107, 138, .06); border-left-color: var(--km-primary); }
+.km-topic-card:hover .km-topic-title { text-decoration: underline; text-underline-offset: 3px; }
+.km-topic-card:focus-visible { outline: 2px solid var(--km-primary); outline-offset: 2px; }
+.km-topic-card .km-topic-title { display: block; color: var(--km-ink); font-size: 14px; font-weight: 600; line-height: 1.5; }
+.km-topic-card .km-topic-desc { display: block; margin-top: 4px; color: var(--km-muted); font-size: 12px; line-height: 1.6; }
+.km-topic-card.today { border-left-color: var(--km-accent); background: transparent; }
+.km-topic-card.today:hover { background: rgba(47, 107, 138, .06); }
+
+/* 查询结果签：别在地图边缘的勘验签，不是浮窗 */
+.km-query-result {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  z-index: 500;
+  width: min(380px, calc(100% - 32px));
+  padding: 14px 16px;
+  border: 1px solid var(--km-line);
+  border-left: 3px solid var(--km-accent);
+  border-radius: var(--km-radius);
+  background: var(--km-panel);
+  box-shadow: 0 2px 0 rgba(23, 42, 50, .06);
+}
+.km-query-result-close {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--km-radius);
+  background: transparent;
+  color: var(--km-muted);
+  font-size: 20px;
+  line-height: 40px;
+  text-align: center;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+.km-query-result-close:hover { background: rgba(47, 107, 138, .08); color: var(--km-primary); }
+.km-query-result-close:focus-visible { outline: 2px solid var(--km-primary); outline-offset: 2px; }
+.km-query-result-head { display: flex; align-items: center; gap: 8px; padding-right: 44px; }
+.km-query-result-head strong {
+  overflow: hidden;
+  color: var(--km-ink);
+  font-family: var(--km-serif);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.45;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.km-query-result-desc {
+  margin: 8px 0 10px;
+  color: var(--km-muted);
+  font-size: 13px;
+  line-height: 1.7;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.km-query-result-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.km-query-result-actions .km-btn { min-height: 40px; padding: 6px 12px; font-size: 13px; }
+.km-query-result-actions .km-tip { font-size: 12px; }
+
+/* 不定期话题弹窗 */
+.km-modal { position: fixed; inset: 0; z-index: 900; display: flex; align-items: center; justify-content: center; }
+.km-modal-mask { position: absolute; inset: 0; background: rgba(23, 42, 50, .46); }
+.km-modal-body {
+  position: relative;
+  z-index: 1;
+  width: min(420px, 90vw);
+  padding: 26px;
+  border: 1px solid var(--km-line);
+  border-radius: var(--km-radius);
+  background: var(--km-panel);
+  box-shadow: 0 12px 32px rgba(23, 42, 50, .16);
+}
+.km-modal-body h3 { margin: 0 0 10px; font-family: var(--km-serif); font-size: 18px; font-weight: 600; color: var(--km-ink); }
+.km-modal-body p { color: var(--km-muted); margin: 0 0 18px; font-size: 13px; }
+.km-modal-close {
+  position: absolute;
+  right: 12px;
+  top: 8px;
+  border: none;
+  background: transparent;
+  font-size: 24px;
+  color: var(--km-muted);
+}
+.km-modal-close:hover { color: var(--km-accent); }
+
+/* -------------------------- 素材速览抽屉（右侧） -------------------------- */
+.km-drawer {
+  position: fixed;
+  inset: 0;
+  z-index: 800;
+  pointer-events: none;
+}
+.km-drawer.is-open { pointer-events: auto; }
+.km-drawer-mask {
+  position: absolute;
+  inset: 0;
+  background: rgba(23, 42, 50, .28);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.24s ease, visibility 0.24s ease;
+}
+.km-drawer.is-open .km-drawer-mask { opacity: 1; visibility: visible; }
+.km-drawer-panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  width: min(460px, 100vw);
+  height: 100%;
+  border-left: 1px solid var(--km-line);
+  background: var(--km-panel);
+  box-shadow: -8px 0 24px rgba(23, 42, 50, .10);
+  transform: translateX(105%);
+  transition: transform 0.24s cubic-bezier(.2, .7, .2, 1);
+}
+.km-drawer.is-open .km-drawer-panel { transform: translateX(0); }
+.km-drawer-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 20px 12px;
+  border-bottom: 1px solid var(--km-line);
+}
+.km-drawer-head-text { min-width: 0; }
+.km-drawer-eyebrow {
+  display: block;
+  color: var(--km-muted);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.km-drawer-head h2 {
+  margin: 6px 0 0;
+  color: var(--km-ink);
+  font-family: var(--km-serif);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.4;
+  word-break: break-word;
+}
+.km-drawer-close {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--km-line);
+  border-radius: var(--km-radius);
+  background: transparent;
+  color: var(--km-muted);
+  font-size: 22px;
+  line-height: 1;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+.km-drawer-close:hover { border-color: var(--km-accent); color: var(--km-accent); }
+.km-drawer-subhead { display: flex; align-items: center; gap: 10px; padding: 12px 20px 0; }
+.km-drawer-type { color: var(--km-muted); font-size: 12px; }
+.km-drawer-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0;
+  padding: 12px 20px 4px;
+}
+.km-drawer-meta-item {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px 10px 8px 0;
+  border: 0;
+  border-bottom: 1px solid var(--km-line);
+  border-radius: 0;
+  background: transparent;
+  font-size: 13px;
+  color: var(--km-ink);
+}
+.km-drawer-meta-item:nth-child(even) { padding-left: 10px; border-left: 1px solid var(--km-line); }
+.km-drawer-meta-label { color: var(--km-muted); font-size: 11px; white-space: nowrap; }
+.km-drawer-meta-value { font-size: 14px; font-weight: 600; word-break: break-word; }
+.km-drawer-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 16px 20px 20px;
+  scrollbar-width: thin;
+}
+.km-drawer-para {
+  max-width: 36em;
+  margin: 0 0 10px;
+  color: var(--km-ink);
+  font-size: 15px;
+  line-height: 1.9;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.km-drawer-para-head { margin-top: 14px; color: var(--km-accent); font-weight: 600; }
+.km-drawer-para-blank { height: 4px; }
+.km-drawer-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--km-line);
+}
+.km-drawer-tag { padding: 0; border-radius: 0; background: transparent; color: var(--km-primary); font-size: 12px; }
+.km-drawer-tag::before { content: '#'; }
+.km-drawer-footer {
+  flex: 0 0 auto;
+  padding: 12px 20px 18px;
+  border-top: 1px solid var(--km-line);
+  background: var(--km-panel);
+}
+.km-drawer-tip { min-height: 18px; margin-bottom: 8px; color: var(--km-accent); font-size: 12px; }
+.km-drawer-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.km-drawer-actions .km-btn { flex: 1 1 120px; min-height: 40px; }
+
+@media (max-width: 980px) {
+  .km-map-wrap { border-right: 0; border-bottom: 1px solid var(--km-line); }
+  .km-map { height: 58dvh; min-height: 360px; }
+  .km-sidebar {
+    flex-direction: row;
+    gap: 20px;
+    padding: 12px 16px;
+    overflow-x: auto;
+    border-left: 0;
+  }
+  .km-sidebar .km-panel { flex: 0 0 240px; }
+  .km-topic-list { flex-direction: row; gap: 8px; }
+  .km-topic-card { flex: 0 0 180px; }
+}
+@media (max-width: 620px) {
+  .km-drawer-panel { width: 100vw; }
+  .km-drawer-head { padding: 16px 16px 10px; }
+  .km-drawer-subhead, .km-drawer-meta, .km-drawer-body, .km-drawer-footer { padding-left: 16px; padding-right: 16px; }
+  .km-query-result { left: 12px; bottom: 12px; width: calc(100% - 24px); }
+}
+
+/* 加载态时地图灰化 */
+.km-map-wrap.is-loading .km-map { filter: grayscale(0.6) opacity(0.7); pointer-events: none; }

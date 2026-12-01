@@ -1,0 +1,23 @@
+{
+  "name": "knowledge-map-demo-backend",
+  "version": "1.0.0-demo",
+  "description": "课外知识地图平台（英太文脉）Demo 后端 - Fastify 5 + 纯 JSON 运行态，零新增依赖",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": [
+    "knowledge-map",
+    "demo",
+    "fastify"
+  ],
+  "author": "engineering",
+  "license": "ISC",
+  "dependencies": {
+    "fastify": "^5.12.8",
+    "pg": "^8.23.1",
+    "@aws-sdk/client-s3": "^3.750.0",
+    "@aws-sdk/lib-storage": "^3.750.0",
+    "@aws-sdk/s3-request-presigner": "^3.750.0"
+  }
+}

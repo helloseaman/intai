@@ -1,0 +1,74 @@
+%% 英太文脉 · 商用能力启用增量调用流程序列图（配套 docs/22-商用能力启用架构设计.md）
+%% 覆盖三项能力关键操作：地图 SDK 轨启用/回退、采集+B3+下架、R2 门面（默认 none）
+sequenceDiagram
+    autonumber
+    participant U as 浏览器用户
+    participant IDX as js/index.js
+    participant API as KM_API(api.js)
+    participant MK as map-key.js
+    participant SC as publicRoutes/sdk-config
+    participant MKS as mapKeyService
+    participant BOX as secretBox
+    participant PX as _AMapService 代理
+    participant AMAP as 高德 webapi
+
+    Note over U,AMAP: 能力A 地图 SDK 轨启用（路径 A）
+    U->>IDX: 页面加载 initMap()
+    IDX->>API: KM_API.get('/api/map/sdk-config')
+    API->>API: showLoading + X-Trace-Id
+    API->>SC: GET /api/map/sdk-config
+    SC->>MKS: issueKeyCipher()
+    MKS->>BOX: load('map') 读密文箱
+    BOX-->>MKS: {jsApiKey, securityJsCode}
+    Note right of MKS: jscode 仅后端持有，永不入响应
+    MKS->>MKS: AES-256-GCM(jsApiKey, KM_CLIENT_KEY, 随机IV)
+    MKS-->>SC: keyCipher{iv,tag,data}
+    SC-->>API: {provider:'amap', keyCipher, serviceHost}
+    API-->>IDX: data（loading 收口）
+    IDX->>MK: decryptJsApiKey(keyCipher, KM_CLIENT_KEY_B64)
+    MK-->>IDX: JS API Key（公开值）
+    IDX->>IDX: _AMapSecurityConfig={serviceHost:'/_AMapService'}
+    IDX->>AMAP: 动态 script src=...&key=<JS Key>（vendor_request 豁免）
+    AMAP-->>IDX: onload → new AMap.Map
+    AMAP->>PX: SDK 服务请求（指向 serviceHost）
+    PX->>PX: 路径白名单 + 令牌桶 + trace span
+    PX->>BOX: load('map').securityJsCode
+    PX->>AMAP: 转发 + &jscode=<服务端追加>（query 脱敏日志）
+    AMAP-->>PX: 响应
+    PX-->>AMAP: 回传（无 jscode 回显）
+    alt 脚本失败/key无效/5s未ready/运行期异常
+        IDX->>IDX: destroy→replaceChildren→清全局→VectorMap.init
+        IDX->>API: track('map_sdk_fallback', {provider,reason,trace_id})
+    end
+
+    participant SCH as collector/scheduler
+    participant SRC as sources/rss|manual
+    participant NOR as normalize
+    participant ST as store(materials/collect_item)
+    participant REC as recommendService
+    participant ADM as adminRoutes
+    Note over U,REC: 能力B 采集一期 + B3 封面 + 下架
+    SCH->>SRC: runOnce（仅白名单 RSS/论坛）
+    SRC-->>NOR: raw item
+    NOR->>NOR: 生成 sourceKey/cacheKeys/routeCode
+    NOR->>ST: upsertCollectItem(content_landing='link_only')
+    ADM->>NOR: 手工录入抖/B/快链接索引（鉴权）
+    U->>API: 提问关键词
+    API->>REC: match(keyword)
+    REC->>REC: 采集候选按热度 Top20 截断
+    REC-->>API: link_only 线索卡（过门禁三条件）
+    API-->>U: 卡片渲染 cover_url 外链（no-store，不落对象存储）
+    ADM->>ST: POST /api/admin/takedown 软删+联动
+    ADM->>API: track('admin_takedown', trace_id)
+
+    participant STF as storage/index 门面
+    participant R2 as Cloudflare R2
+    Note over STF,R2: 能力C R2 音视频门面（默认 none）
+    U->>API: 请求授权音视频（P1 接入后）
+    API->>STF: exists/put/getUrl/remove/getMeta
+    alt provider=none（默认）
+        STF-->>API: 走 link_only，不触达门面
+    else provider=r2（凭据到位）
+        STF->>R2: HeadObject / Multipart Put / presign / Delete+purge（懒加载 S3）
+        R2-->>STF: 远端真实结果
+    end
