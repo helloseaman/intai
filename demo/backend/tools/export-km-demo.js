@@ -75,6 +75,23 @@ async function main() {
   lines.push('BEGIN;');
   lines.push("CREATE SCHEMA IF NOT EXISTS km_demo;");
 
+  // ── 序列（列 DEFAULT nextval 依赖；从源库读真实当前值，避免目标库从 1 重发主键）──
+  const seqs = await client.query(
+    `SELECT sequencename, last_value, increment_by, min_value, max_value, cache_size, cycle
+     FROM pg_sequences WHERE schemaname='km_demo' ORDER BY sequencename`);
+  for (const s of seqs.rows) {
+    // setval 用 last_value（含真实推进值），target 已存在则 IF NOT EXISTS 不重建、仅对齐进度
+    lines.push('CREATE SEQUENCE IF NOT EXISTS km_demo.' + s.sequencename +
+      ' INCREMENT BY ' + s.increment_by +
+      ' MINVALUE ' + s.min_value +
+      ' MAXVALUE ' + s.max_value +
+      ' CACHE ' + s.cache_size +
+      (s.cycle ? ' CYCLE' : ' NO CYCLE') + ';');
+    // 未使用过的序列 last_value 为 null，setval(null) 非法——回退到 min_value
+    const startVal = s.last_value == null ? s.min_value : s.last_value;
+    lines.push("SELECT setval('km_demo." + s.sequencename + "', " + startVal + ", " + (s.last_value == null ? 'false' : 'true') + ");");
+  }
+
   // ── 表结构 + 列注释 ──
   for (const t of TABLES) {
     // 列清单与类型（udt_name 补 information_schema 的 ARRAY 具化缺口：text[]/jsonb 等）
@@ -98,7 +115,14 @@ async function main() {
     const colDefs = [];
     for (const c of cols.rows) {
       let def = '  ' + '"' + c.column_name + '" ' + String(c.type_name).toUpperCase();
-      if (c.column_default) def += ' DEFAULT ' + c.column_default;
+      if (c.column_default) {
+        // nextval('xxx_seq'::regclass) 在源库靠 search_path 解析为 km_demo.xxx_seq；
+        // 目标库（Neon）search_path 不含 km_demo，必须显式补 schema 前缀，否则建表失败。
+        const normalized = String(c.column_default).replace(
+          /nextval\('([a-z_][a-z0-9_]*)'::regclass\)/gi,
+          "nextval('km_demo.$1'::regclass)");
+        def += ' DEFAULT ' + normalized;
+      }
       if (c.is_nullable === 'NO') def += ' NOT NULL';
       colDefs.push(def);
     }
