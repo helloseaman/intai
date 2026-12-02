@@ -22,3 +22,4 @@ deliverables/
 
 # Vercel 本地链接元数据（Dashboard 网页部署产生，无需入库）
 .vercel/
+km_demo_export.sql
