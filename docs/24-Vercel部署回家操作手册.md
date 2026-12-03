@@ -108,6 +108,7 @@ cd E:/works/AI与创造/英太文脉/demo/backend
 | /api/health 500 | PG_URL 错或 Neon 没导入 | 核对连接串与第二步导入 |
 | 地图不渲染 | env 5/6/7 任一错 | 核对三条 amap 值与前端 key 成对 |
 | 域名 Invalid Configuration | CNAME 值不对或旧记录冲突 | 以域名卡显示值为准，删冲突记录 |
+| 部署 Blocked + `Invalid git email address` | commit author 邮箱非 GitHub 账号关联邮箱（如 `yingtai@local`） | 本地 `git config user.email "helloseaman@qq.com"` + `user.name "helloseaman"`，追加一个正常 author 的 commit 后 push，Vercel 会用新 commit 触发部署 |
 
 ## 当前项目状态（技术侧全部就绪）
 
