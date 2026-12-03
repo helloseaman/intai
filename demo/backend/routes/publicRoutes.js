@@ -10,6 +10,7 @@ const interactionService = require('../services/interactionService');
 const topicService = require('../services/topicService');
 const eventService = require('../services/eventService');
 const mapKeyService = require('../services/mapKeyService');
+const mapSecrets = require('../utils/mapSecrets');
 const common = require('../utils/common');
 const geoCoord = require('../utils/geoCoord');
 
@@ -135,6 +136,49 @@ function register(app) {
       keyCipher,
       serviceHost: config.AMAP_SERVICE_HOST,
       expiresAt: new Date(Date.now() + config.MAP_KEY_TTL_MS).toISOString()
+    });
+  });
+
+  /**
+   * 13.1 地图密钥环境诊断（只读）：紧邻 sdk-config，用于线上排查 offline/unavailable 根因。
+   *
+   * 用途：线上 /api/map/sdk-config 长期返回 offline/unavailable 时，用户无法在 Vercel Dashboard
+   *       看到已保存的 env 值（仅能看到勾选状态），本端点只输出「状态布尔 + 安全枚举」，
+   *       用于区分是 provider 未启用、密钥缺失/未成对，还是客户端封装密钥非法，消除盲猜。
+   * 参数：无（GET，不依赖任何 query/body 入参）。
+   * 返回语义（reply.ok 统一 {code,msg,data}，data 每项均为布尔或安全枚举）：
+   *   - provider: config.MAP_PROVIDER 归一化后的值，仅 'amap' | 'offline'，非敏感；
+   *   - providerIsAmap: provider === 'amap'；
+   *   - mapJsApiKeyPresent: Boolean(mapSecrets.readJsApiKey())，JS API Key 是否可用；
+   *   - mapSecurityJsCodePresent: Boolean(mapSecrets.readSecurityJsCode())，安全密钥是否可用；
+   *   - clientKeyValid: Boolean(mapKeyService.clientKeyBytes())，KM_CLIENT_KEY 是否为合法 32 字节 base64；
+   *   - keyCipherIssuable: Boolean(mapKeyService.issueKeyCipher())，与 sdk-config 能否实际下发一致；
+   *   - envKeysPresent: 四个 env 键（MAP_PROVIDER/MAP_JS_API_KEY/MAP_SECURITY_JS_CODE/KM_CLIENT_KEY）
+   *     仅判断 String(process.env.X || '').trim() 是否非空，值恒为布尔，不输出任何原值。
+   * 安全约束：绝不回显任何密钥明文、密文、base64 值或 connection string；不写日志、不进入错误链；
+   *           各密钥读取函数失败时自身返回空值，本路由按 false 处理，不主动抛错。
+   * @param {object} req Fastify 请求（未使用，trace 由中间件注入）
+   * @param {object} reply Fastify 回复（reply.ok 统一 {code,msg,data}）
+   * @returns {Promise<object>} data = {provider,providerIsAmap,mapJsApiKeyPresent,mapSecurityJsCodePresent,
+   *   clientKeyValid,keyCipherIssuable,envKeysPresent}
+   * @throws {Error} 不主动抛错；密钥读取异常按 false 处理，避免密钥信息进入错误链
+   */
+  app.get('/api/map/env-diagnostics', async (req, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    const provider = config.MAP_PROVIDER;
+    return reply.ok({
+      provider,
+      providerIsAmap: provider === 'amap',
+      mapJsApiKeyPresent: Boolean(mapSecrets.readJsApiKey()),
+      mapSecurityJsCodePresent: Boolean(mapSecrets.readSecurityJsCode()),
+      clientKeyValid: Boolean(mapKeyService.clientKeyBytes()),
+      keyCipherIssuable: Boolean(mapKeyService.issueKeyCipher()),
+      envKeysPresent: {
+        MAP_PROVIDER: Boolean(String(process.env.MAP_PROVIDER || '').trim()),
+        MAP_JS_API_KEY: Boolean(String(process.env.MAP_JS_API_KEY || '').trim()),
+        MAP_SECURITY_JS_CODE: Boolean(String(process.env.MAP_SECURITY_JS_CODE || '').trim()),
+        KM_CLIENT_KEY: Boolean(String(process.env.KM_CLIENT_KEY || '').trim())
+      }
     });
   });
 
