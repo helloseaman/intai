@@ -1031,6 +1031,23 @@
   };
 
   /**
+   * 清除行政区高亮与定时器（幂等）：供外部统一清场时调用，复位所有省级 path 的脉冲样式。
+   * @returns {VectorMapRenderer} 实例本身，便于链式调用
+   */
+  VectorMapRenderer.prototype.clearHighlight = function () {
+    if (this._regionTimer) {
+      clearTimeout(this._regionTimer);
+      this._regionTimer = null;
+    }
+    if (this.layerProvinces) {
+      Array.prototype.forEach.call(this.layerProvinces.querySelectorAll('.vm-province'), function (path) {
+        path.classList.remove('vm-region-highlight');
+      });
+    }
+    return this;
+  };
+
+  /**
    * 平滑定位到指定经纬度：在 520ms 内缓动缩放并平移，使该点居中显示。
    * @param {number} lat 纬度。
    * @param {number} lng 经度。

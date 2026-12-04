@@ -356,3 +356,58 @@
 
 /* 加载态时地图灰化 */
 .km-map-wrap.is-loading .km-map { filter: grayscale(0.6) opacity(0.7); pointer-events: none; }
+
+/* 高德轨自有楼栋标注：本地生成 DOM，无外部资源请求；点击命中后走既有详情链路。 */
+.km-building-marker {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  transform: translate(-8px, -8px);
+}
+.km-building-dot {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid #fff;
+  border-radius: 3px;
+  background: var(--km-accent, #B23A2E);
+  box-shadow: 0 1px 4px rgba(23, 42, 50, .3);
+}
+.km-building-label {
+  padding: 2px 6px;
+  border: 1px solid var(--km-line, #d8d2c6);
+  border-radius: 3px;
+  background: rgba(255, 253, 248, .95);
+  color: var(--km-ink, #172a32);
+  font-size: 11px;
+  line-height: 1.4;
+}
+.km-building-marker:hover .km-building-dot { background: var(--km-primary, #2f6d78); }
+
+/* 抽屉次要地点 chips：祖籍/国都等可点按钮，点击只在地图上定位，不改素材卡内容。 */
+.km-secondary-places {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 20px 0;
+}
+.km-secondary-places:empty { display: none; }
+.km-secondary-place {
+  padding: 4px 10px;
+  border: 1px solid var(--km-line);
+  border-radius: 2px;
+  background: var(--km-panel);
+  color: var(--km-primary);
+  font-size: 12px;
+  line-height: 1.5;
+  cursor: pointer;
+  transition: background .15s ease, color .15s ease;
+}
+.km-secondary-place:hover,
+.km-secondary-place:focus-visible {
+  background: var(--km-primary);
+  color: var(--km-panel);
+  outline: none;
+}

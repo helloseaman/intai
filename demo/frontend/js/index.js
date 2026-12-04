@@ -190,11 +190,58 @@
     });
   }
 
-  /** 清除旧路线与定时器。 */
+  /**
+   * 统一清除当前素材的全部地图动效痕迹（三轨兼容，幂等、无轨静默）：
+   *   amap 轨 → clearRoute() + clearFlash()；
+   *   矢量轨 → clearRoute() + clearFlash() + clearHighlight()（若有）；
+   *   Leaflet 轨 → 移除 routeLayer/flashLayers 并清 routeTimer。
+   * 供切换素材（playMaterialMapMotion 入口）与关闭抽屉（closeMaterialDrawer）调用，
+   * 避免上一个素材的红线/闪动/行政区高亮残留。
+   * @returns {void}
+   */
+  function clearAllMapMotion() {
+    if (routeTimer) {
+      clearInterval(routeTimer);
+      routeTimer = null;
+    }
+    if (mapProvider) {
+      if (typeof mapProvider.clearRoute === 'function') mapProvider.clearRoute();
+      if (typeof mapProvider.clearFlash === 'function') mapProvider.clearFlash();
+    }
+    if (vectorMap) {
+      if (typeof vectorMap.clearRoute === 'function') vectorMap.clearRoute();
+      if (typeof vectorMap.clearFlash === 'function') vectorMap.clearFlash();
+      // 行政区高亮复位：矢量轨若有 clearHighlight 则调用，没有则跳过（不强造新方法语义）。
+      if (typeof vectorMap.clearHighlight === 'function') vectorMap.clearHighlight();
+    }
+    if (routeLayer && map && map.hasLayer(routeLayer)) {
+      map.removeLayer(routeLayer);
+    }
+    routeLayer = null;
+    if (flashLayers.length) {
+      flashLayers.forEach(function (layer) {
+        if (map && map.hasLayer(layer)) map.removeLayer(layer);
+      });
+      flashLayers = [];
+    }
+    if (lastRegionCode) {
+      lastRegionCode = '';
+      lastRegionName = '';
+    }
+  }
+
+  /**
+   * 清除旧路线与定时器（三轨兼容：amap / vectorMap / Leaflet）。
+   * @returns {void}
+   */
   function clearRoute() {
     if (routeTimer) {
       clearInterval(routeTimer);
       routeTimer = null;
+    }
+    if (mapProvider && typeof mapProvider.clearRoute === 'function') {
+      mapProvider.clearRoute();
+      return;
     }
     if (vectorMap) {
       vectorMap.clearRoute();
@@ -206,10 +253,19 @@
     routeLayer = null;
   }
 
-  /** 路线逐段绘制（每 260ms 增加一段），随后 dashArray 动画 1.2s × 3 自动停。 */
+  /**
+   * 路线逐段绘制（三轨兼容）：amap 轨调用适配器 Polyline；矢量轨逐段 SVG；
+   * Leaflet 轨每 260ms 增加一段。无有效路线时静默返回。
+   * @param {Object} route 路线对象，path 为 [{lat, lng}, ...]
+   * @returns {void}
+   */
   function drawRoute(route) {
     clearRoute();
     if (!route || !route.path || route.path.length < 2) return;
+    if (mapProvider && typeof mapProvider.drawRoute === 'function') {
+      mapProvider.drawRoute(route);
+      return;
+    }
     if (vectorMap) {
       vectorMap.drawRoute(route);
       return;
@@ -239,16 +295,28 @@
     }, 260);
   }
 
-  /** 行政区闪动：divIcon 文字脉冲 + circle 光圈，1.2s × 3 后移除；编码未命中绝不闪。 */
+  /**
+   * 行政区闪动（三轨兼容）：编码未命中绝不闪；amap 轨走适配器脉冲光圈，
+   * 矢量轨走 SVG 脉冲，Leaflet 轨走 divIcon + circle，均 3.9s 后移除。
+   * @param {string} province 省份名兜底
+   * @param {string|number} code 行政区代码
+   * @param {number} lat 纬度
+   * @param {number} lng 经度
+   * @returns {void}
+   */
   function flashRegion(province, code, lat, lng) {
     var codeMap = (mapData && mapData.regionCodeMap) || {};
     var codeStr = String(code || '');
     var names = Object.keys(codeMap);
     var name = names.find(function (n) { return codeMap[n] === codeStr; });
-    if (!codeStr || !name || (!map && !vectorMap)) return;
+    if (!codeStr || !name || (!map && !vectorMap && !mapProvider)) return;
 
     lastRegionCode = codeStr;
     lastRegionName = name || province || '';
+    if (mapProvider && typeof mapProvider.flash === 'function') {
+      mapProvider.flash(lastRegionName, lat, lng);
+      return;
+    }
     if (vectorMap) {
       vectorMap.flashRegion(lastRegionName, codeStr, lat, lng);
       return;
@@ -287,6 +355,51 @@
     '岳飞': '杭州', '郑和': '南京', '黄鹤楼': '黄鹤楼', '长征': '瑞金'
   };
 
+  /**
+   * 次要地点静态映射表（前端预置，不调 LLM）：key 为诗人/人物名，
+   * value 含 native（祖籍/出生地）与 capital（所处年代国都），坐标均为城市级静态近似值（WGS84）。
+   * 仅用于抽屉次要地点 chip 的手动点击联动，不参与主地点默认定位。
+   */
+  var SECONDARY_PLACE_MAP = {
+    '王之涣': {
+      native: { name: '并州（今太原）', lat: 37.87, lng: 112.55 },
+      capital: { name: '长安（今西安）', lat: 34.27, lng: 108.95 }
+    },
+    '李白': {
+      native: { name: '陇西（今甘肃临洮）', lat: 35.38, lng: 103.85 },
+      capital: { name: '长安（今西安）', lat: 34.27, lng: 108.95 }
+    },
+    '杜甫': {
+      native: { name: '河南巩县', lat: 34.75, lng: 113.07 },
+      capital: { name: '长安（今西安）', lat: 34.27, lng: 108.95 }
+    },
+    '苏轼': {
+      native: { name: '眉州（今四川眉山）', lat: 30.05, lng: 103.85 },
+      capital: { name: '开封（北宋）', lat: 34.80, lng: 114.31 }
+    },
+    '白居易': {
+      native: { name: '太原', lat: 37.87, lng: 112.55 },
+      capital: { name: '长安（今西安）', lat: 34.27, lng: 108.95 }
+    }
+  };
+
+  /**
+   * 内置省市/地名 → 坐标静态字典（WGS84，城市级近似值）：用于把
+   * structured.modern_place / ancient_place 等中文地名解析为可定位经纬度。
+   * 覆盖常见古地名与本次素材涉及的"永济/蒲州"，缺失时再回落 mapData.points / cities。
+   */
+  var PLACE_COORD_DICT = {
+    '永济': { lat: 34.86, lng: 110.43 }, '蒲州': { lat: 34.86, lng: 110.43 },
+    '鹳雀楼': { lat: 34.86, lng: 110.43 }, '太原': { lat: 37.87, lng: 112.55 },
+    '并州': { lat: 37.87, lng: 112.55 }, '西安': { lat: 34.27, lng: 108.95 },
+    '长安': { lat: 34.27, lng: 108.95 }, '开封': { lat: 34.80, lng: 114.31 },
+    '洛阳': { lat: 34.62, lng: 112.45 }, '眉山': { lat: 30.05, lng: 103.85 },
+    '眉州': { lat: 30.05, lng: 103.85 }, '临洮': { lat: 35.38, lng: 103.85 },
+    '巩县': { lat: 34.75, lng: 113.07 }, '杭州': { lat: 30.27, lng: 120.16 },
+    '南京': { lat: 32.06, lng: 118.80 }, '武汉': { lat: 30.59, lng: 114.31 },
+    '黄鹤楼': { lat: 30.55, lng: 114.30 }, '瑞金': { lat: 25.88, lng: 116.03 }
+  };
+
   /** 素材关键字段的中文展示名（抽屉速览用）。 */
   var DRAWER_FIELD_LABELS = {
     event_name: '事件', year: '年份', years_ago: '距今', ancient_place: '古地名',
@@ -303,12 +416,22 @@
     history_event: '历史事件', dynasty: '朝代更迭', poem: '诗词名篇', geo_point: '地理点位'
   };
 
-  /** 兜底点位闪动：不依赖行政区代码白名单，供关键词/城市匹配调用。 */
+  /**
+   * 兜底点位闪动（三轨兼容）：不依赖行政区代码白名单，供关键词/城市匹配调用。
+   * @param {string} name 点位名称
+   * @param {number} lat 纬度
+   * @param {number} lng 经度
+   * @returns {void}
+   */
   function flashPoint(name, lat, lng) {
-    if (!vectorMap && !map) return;
+    if (!vectorMap && !map && !mapProvider) return;
     var la = Number(lat) || 34;
     var ln = Number(lng) || 108;
     var label = String(name || '知识点');
+    if (mapProvider && typeof mapProvider.flash === 'function') {
+      mapProvider.flash(label, la, ln);
+      return;
+    }
     if (vectorMap) {
       vectorMap.flashRegion(label, '', la, ln);
       return;
@@ -339,12 +462,22 @@
     }, 3900);
   }
 
-  /** 平滑缩放定位到经纬度：矢量地图用 focusPoint 缓动，Leaflet 回退用 flyTo。 */
-  function focusPoint(lat, lng) {
+  /**
+   * 平滑缩放定位到经纬度（三轨兼容）：amap 轨走适配器纠偏 + setCenter + 缩放，
+   * 矢量轨用 focusPoint 缓动，Leaflet 回退用 flyTo。这是素材联动定位的核心入口。
+   * 主地点/建筑用城市级 zoom（11–12，看得清城市名），省级/路线沿用原行为。
+   * @param {number} lat 纬度（WGS84）
+   * @param {number} lng 经度（WGS84）
+   * @param {number} [zoom] 高德目标缩放级别；省略时 amap 用 15（原街区级行为）
+   * @returns {void}
+   */
+  function focusPoint(lat, lng, zoom) {
     var la = Number(lat);
     var ln = Number(lng);
     if (!isFinite(la) || !isFinite(ln)) return;
-    if (vectorMap && typeof vectorMap.focusPoint === 'function') {
+    if (mapProvider && typeof mapProvider.focusPoint === 'function') {
+      mapProvider.focusPoint(la, ln, zoom === undefined ? 15 : zoom);
+    } else if (vectorMap && typeof vectorMap.focusPoint === 'function') {
       vectorMap.focusPoint(la, ln, 2.4);
     } else if (map && typeof map.flyTo === 'function') {
       map.flyTo(toLatLng(la, ln), 5, { duration: 0.6 });
@@ -428,6 +561,80 @@
     return hit ? { name: hit.name, lat: Number(hit.lat), lng: Number(hit.lng) } : null;
   }
 
+  /**
+   * 把中文地名解析为城市级坐标：依次查内置静态字典 → mapData.points →
+   * vectorMap.cities（省会/一二线）→ MATERIAL_CITY_ALIAS（人物→城市）。
+   * 支持"山西省永济市"这类带省前缀的长地名（按最长地名片段优先匹配）。
+   * @param {string} placeName 中文地名
+   * @returns {{name: string, lat: number, lng: number}|null} 解析结果；未命中返回 null
+   */
+  function geocodePlaceName(placeName) {
+    var raw = String(placeName || '').trim();
+    if (!raw) return null;
+    // 内置静态字典按 key 长度降序，优先匹配"永济"而非泛化的省名片段。
+    var keys = Object.keys(PLACE_COORD_DICT).sort(function (a, b) { return b.length - a.length; });
+    for (var i = 0; i < keys.length; i += 1) {
+      if (raw.indexOf(keys[i]) >= 0) {
+        var c = PLACE_COORD_DICT[keys[i]];
+        return { name: keys[i], lat: c.lat, lng: c.lng };
+      }
+    }
+    var pool = ((mapData && mapData.points) || []).slice();
+    if (vectorMap && vectorMap.cities) {
+      pool = pool.concat(vectorMap.cities.capitals || []).concat(vectorMap.cities.tier12 || []);
+    }
+    var hit = pool.find(function (p) {
+      return Boolean(p.name && (raw.indexOf(p.name) >= 0 || String(p.name).indexOf(raw) >= 0)) ||
+        Boolean(p.ancientName && raw.indexOf(p.ancientName) >= 0);
+    });
+    if (hit) return { name: hit.name, lat: Number(hit.lat), lng: Number(hit.lng) };
+    var aliasKey = Object.keys(MATERIAL_CITY_ALIAS).find(function (k) { return raw.indexOf(k) >= 0; });
+    if (aliasKey) {
+      var aliasCity = MATERIAL_CITY_ALIAS[aliasKey];
+      var aliasHit = pool.find(function (p) { return p.name === aliasCity; });
+      if (aliasHit) return { name: aliasHit.name, lat: Number(aliasHit.lat), lng: Number(aliasHit.lng) };
+      if (PLACE_COORD_DICT[aliasCity]) {
+        return { name: aliasCity, lat: PLACE_COORD_DICT[aliasCity].lat, lng: PLACE_COORD_DICT[aliasCity].lng };
+      }
+    }
+    return null;
+  }
+
+  /**
+   * 提取素材的主地点（最高优先级：诗词内容所涉地点 / 建筑物地点）。
+   * 优先级：① structured.modern_place → ② structured.ancient_place →
+   *  ③ 标题/正文命中 mapData.points 或人物城市别名 → ④ 素材自带经纬度。
+   * 返回带 strong 标记的结果：strong=true 表示来自 structured 明确地点字段或自带坐标，
+   * 供 playMaterialMapMotion 在"主地点 vs 显式路线"冲突时决策（弱命中让位给路线）。
+   * @param {Object} material 素材对象
+   * @returns {{name: string, lat: number, lng: number, strong: boolean}|null} 主地点；未命中返回 null
+   */
+  function resolvePrimaryPlace(material) {
+    if (!material) return null;
+    var s = (material.structured && typeof material.structured === 'object') ? material.structured : {};
+    // ① 今地名（如"山西省永济市"）——最高优先级，直接定位到建筑所在城市。
+    if (s.modern_place) {
+      var modern = geocodePlaceName(s.modern_place);
+      if (modern) return { name: modern.name, lat: modern.lat, lng: modern.lng, strong: true };
+    }
+    // ② 古地名（如"蒲州"）。
+    if (s.ancient_place) {
+      var ancient = geocodePlaceName(s.ancient_place);
+      if (ancient) return { name: ancient.name, lat: ancient.lat, lng: ancient.lng, strong: true };
+    }
+    // ③ 标题/正文命中点位或人物城市别名（弱信号，显式路线可覆盖）。
+    var match = findCityMatch(material);
+    if (match && isFinite(match.lat) && isFinite(match.lng)) {
+      return { name: match.name, lat: match.lat, lng: match.lng, strong: false };
+    }
+    // ④ 素材自带坐标（强信号）。
+    var own = extractLatLng(material);
+    if (own) {
+      return { name: material.title || '知识点', lat: own.lat, lng: own.lng, strong: true };
+    }
+    return null;
+  }
+
   /** 解析素材关联路线：显式 route > routeCode > 关键词命中 seed.routes。 */
   function findRoute(material, externalRoute) {
     if (externalRoute && Array.isArray(externalRoute.path) && externalRoute.path.length > 1) {
@@ -449,13 +656,24 @@
   }
 
   /**
-   * 素材地图动效统一入口，优先级：路线 > 行政区高亮 > 点位闪烁。
+   * 素材地图动效统一入口：入口先统一清场，再按优先级播放新动效。
+   * 优先级：主地点(建筑/内容地点，城市级定位) > 显式路线 > 行政区高亮 > 兜底点位。
+   * 主地点为强信号（structured 地名 / 自带坐标）时直接定位；为弱信号（标题兜底命中）
+   * 且素材带显式路线时让位给路线，保证"长征"等路线素材仍走路线动画。
    * @param {Object} material 素材对象。
    * @param {Object} externalRoute 查询接口随包返回的路线对象（可选）。
-   * @returns {string} 动效类型：route / region / point / none。
+   * @returns {string} 动效类型：point / route / region / none。
    */
   function playMaterialMapMotion(material, externalRoute) {
+    clearAllMapMotion(); // 清场：先抹掉上一个素材的路线/闪动/高亮痕迹
+    var place = resolvePrimaryPlace(material);
     var route = findRoute(material, externalRoute);
+    if (place && (place.strong || !route)) {
+      // 主地点优先：建筑物/诗词内容地点用城市级 zoom（11.5），看得清城市名又不至于街区过细。
+      flashPoint(place.name, place.lat, place.lng);
+      focusPoint(place.lat, place.lng, 11.5);
+      return 'point';
+    }
     if (route) {
       drawRoute(route);
       return 'route';
@@ -471,13 +689,6 @@
       }
       if (loc) focusPoint(loc.lat, loc.lng);
       return 'region';
-    }
-    var own = extractLatLng(material);
-    var match = own ? { name: material.title, lat: own.lat, lng: own.lng } : findCityMatch(material);
-    if (match && isFinite(match.lat) && isFinite(match.lng)) {
-      flashPoint(match.name, match.lat, match.lng);
-      focusPoint(match.lat, match.lng);
-      return 'point';
     }
     return 'none';
   }
@@ -656,6 +867,50 @@
     });
   }
 
+  /**
+   * 渲染抽屉次要地点 chips：从标题/正文匹配 SECONDARY_PLACE_MAP 的人物 key，
+   * 命中则渲染「祖籍·XX」「国都·XX」两个可点 chip。点击只做 flashPoint + focusPoint
+   * 定位到对应城市，不改素材卡内容、不重播主地点动效。无匹配则不渲染空容器。
+   * @param {Object} material 素材对象
+   * @returns {void}
+   */
+  function renderSecondaryPlaces(material) {
+    var box = $('drawerSecondaryPlaces');
+    if (!box) return;
+    box.innerHTML = '';
+    if (!material) return;
+    var s = (material.structured && typeof material.structured === 'object') ? material.structured : {};
+    var text = [material.title, material.summary, material.content, s.author,
+      (material.tags || []).join(' ')].join(' ');
+    // 匹配人物 key：标题/structured.author 权重高于正文（避免「李白」出现在他人诗里误判）。
+    var keys = Object.keys(SECONDARY_PLACE_MAP);
+    var matched = keys.find(function (k) {
+      return String(material.title || '').indexOf(k) >= 0 || String(s.author || '').indexOf(k) >= 0;
+    });
+    if (!matched) matched = keys.find(function (k) { return String(text).indexOf(k) >= 0; });
+    if (!matched) return;
+    var entry = SECONDARY_PLACE_MAP[matched];
+    [
+      { role: '祖籍', data: entry.native },
+      { role: '国都', data: entry.capital }
+    ].forEach(function (item) {
+      if (!item.data) return;
+      var chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'km-secondary-place';
+      chip.textContent = item.role + '·' + item.data.name;
+      chip.setAttribute('aria-label', '在地图上定位到' + item.data.name);
+      chip.addEventListener('click', function () {
+        clearAllMapMotion();
+        flashPoint(item.data.name, item.data.lat, item.data.lng);
+        focusPoint(item.data.lat, item.data.lng, 11.5);
+        api.track('secondary_place_click', { place: item.data.name, role: item.role, person: matched });
+        $('drawerMotionTip').textContent = '地图联动：已定位次要地点 ' + item.data.name;
+      });
+      box.appendChild(chip);
+    });
+  }
+
   /** 渲染抽屉正文段落与标签，按行分段并保留【】小标题样式。 */
   function renderDrawerBody(material) {
     var box = $('drawerBody');
@@ -769,6 +1024,7 @@
     $('drawerBadge').textContent = opts.badge || (opts.fromPool ? '推荐池命中' : 'AI 生成');
     $('drawerContentType').textContent = DRAWER_TYPE_LABELS[material.content_type] || '';
     renderDrawerMeta(material);
+    renderSecondaryPlaces(material);
     renderDrawerBody(material);
     var motion = playMaterialMapMotion(material, opts.route || lastRoute);
     var tips = {
@@ -787,11 +1043,15 @@
     $('drawerClose').focus();
   }
 
-  /** 关闭素材抽屉：半透明遮罩淡出，抽屉右侧滑出，同时停止朗读。 */
+  /**
+   * 关闭素材抽屉：半透明遮罩淡出，抽屉右侧滑出，停止朗读，并清除该素材的地图痕迹。
+   * @returns {void}
+   */
   function closeMaterialDrawer() {
     var drawer = $('materialDrawer');
     if (!drawer.classList.contains('is-open')) return;
     stopDrawerTts();
+    clearAllMapMotion();
     drawer.classList.remove('is-open');
     drawer.setAttribute('aria-hidden', 'true');
   }

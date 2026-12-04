@@ -91,6 +91,36 @@ function safeTraceId(req) {
 }
 
 /**
+ * 对上游响应分类，供代理层决定是否透明重试。
+ * 判定优先级：HTTP 429/503 → throttled；HTTP 5xx → error；2xx/3xx/4xx(非429) → 先解析 JSON 业务码，
+ * 若 infocode 命中限流白名单（config.AMAP_THROTTLE_INFOCODES）则 throttled，否则 ok。
+ * 铁律：不确定的业务失败一律判 ok（原样透传），绝不把普通业务失败误判为限流；不解析时以 HTTP 状态为准。
+ * @param {number} status 上游 HTTP 状态码
+ * @param {string} bodyText 上游响应文本（可能已是脱敏后的，不影响判定）
+ * @returns {'ok'|'throttled'|'error'} 分类结果
+ */
+function classifyUpstream(status, bodyText) {
+  const code = Number(status);
+  if (code === 429 || code === 503) return 'throttled';
+  if (code >= 500) return 'error';
+  if (code >= 400) return 'ok'; // 其余 4xx（如参数错误）原样透传，不重试
+  const text = String(bodyText || '');
+  if (text) {
+    try {
+      const json = JSON.parse(text);
+      if (json && typeof json === 'object') {
+        const info = String(json.infocode != null ? json.infocode : (json.info != null ? json.info : ''));
+        const list = Array.isArray(config.AMAP_THROTTLE_INFOCODES) ? config.AMAP_THROTTLE_INFOCODES : [];
+        if (info && list.indexOf(info) >= 0) return 'throttled';
+      }
+    } catch (err) {
+      // 非 JSON（如瓦片二进制/文本）按 HTTP 状态判定，这里已落入 ok。
+    }
+  }
+  return 'ok';
+}
+
+/**
  * 注册 /_AMapService/* 代理路由（非 amap 模式一律 40401）。
  * @param {object} app Fastify 实例
  * @returns {void}
@@ -132,36 +162,75 @@ function register(app) {
     }
 
     const rawQuery = String(req.url || '').split('?').slice(1).join('?');
+    // 同一套密钥对：每次重试都重新拼同一个 url（key/jscode 不变），不做多 Key 切换。
     const url = new URL('/' + subPath.replace(/^\/+/, ''), check.base);
     url.search = appendJscode(rawQuery, securityJsCode);
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), Number(config.AMAP_PROXY_TIMEOUT_MS) || 8000);
+    const urlString = url.toString();
+    const method = req.method === 'HEAD' ? 'HEAD' : 'GET';
+    const maxRetry = Number(config.AMAP_PROXY_RETRY) > 0 ? Math.floor(Number(config.AMAP_PROXY_RETRY)) : 0;
+    const delays = Array.isArray(config.AMAP_PROXY_RETRY_DELAYS) && config.AMAP_PROXY_RETRY_DELAYS.length
+      ? config.AMAP_PROXY_RETRY_DELAYS : [150, 400];
+    /** 单次上游请求：返回 {status, contentType, payload}；网络异常向上抛，由外层计入 error 重试。 */
+    const fetchOnce = async () => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), Number(config.AMAP_PROXY_TIMEOUT_MS) || 8000);
+      try {
+        const upstream = await fetch(urlString, { method, signal: controller.signal, headers: { Accept: '*/*' } });
+        const buf = Buffer.from(await upstream.arrayBuffer());
+        const contentType = String(upstream.headers.get('content-type') || 'application/json; charset=utf-8');
+        // 每次响应都脱敏：防止上游把服务端追加的 jscode 回显到响应体。
+        let payload = buf;
+        if (/(json|text|javascript|xml)/i.test(contentType)) {
+          const text = buf.toString('utf8').split(securityJsCode).join('[REDACTED]');
+          payload = Buffer.from(text, 'utf8');
+        }
+        return { status: Number(upstream.status), contentType, payload, bodyText: payload.toString('utf8') };
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+
+    let retries = 0;
     try {
-      const upstream = await fetch(url.toString(), {
-        method: req.method === 'HEAD' ? 'HEAD' : 'GET',
-        signal: controller.signal,
-        headers: { Accept: '*/*' }
-      });
-      const buf = Buffer.from(await upstream.arrayBuffer());
-      const contentType = String(upstream.headers.get('content-type') || 'application/json; charset=utf-8');
-      // 防止上游把服务端追加的 jscode 回显到响应体：文本类响应统一脱敏。
-      let payload = buf;
-      if (/(json|text|javascript|xml)/i.test(contentType)) {
-        const text = buf.toString('utf8').split(securityJsCode).join('[REDACTED]');
-        payload = Buffer.from(text, 'utf8');
+      let last = null;
+      for (let attempt = 0; attempt <= maxRetry; attempt += 1) {
+        try {
+          last = await fetchOnce();
+        } catch (err) {
+          // 网络异常/超时：记为 error 类，伪造一个 502 结果参与重试；绝不打印 err.message（可能含带 jscode 的 URL）。
+          last = { status: 502, contentType: 'application/json; charset=utf-8',
+            payload: Buffer.from('{}', 'utf8'), bodyText: '{}', networkError: true };
+        }
+        const kind = classifyUpstream(last.status, last.bodyText);
+        if (kind === 'ok' || attempt === maxRetry) break;
+        // throttled / error：用当前同一套密钥对重试，按配置退避。
+        retries = attempt + 1;
+        const wait = delays[Math.min(attempt, delays.length - 1)];
+        if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
       }
       reply.header('Cache-Control', 'no-store');
-      reply.header('Content-Type', contentType);
-      logProxy(upstream.status);
-      return reply.code(upstream.status).send(payload);
+      reply.header('Content-Type', last.contentType);
+      // 重试耗尽仍限流/异常：加降级标记 + 重试次数，body 原样透传，保证高德 SDK 能解析。
+      const kind = classifyUpstream(last.status, last.bodyText);
+      if (kind !== 'ok' && !last.networkError) {
+        reply.header('X-KM-Amap-Degraded', '1');
+        reply.header('X-KM-Amap-Retry', String(retries));
+      } else if (last.networkError) {
+        // 网络异常无上游 body 可透传，用我方 JSON（此时 SDK 无响应体可解析，降级标记同样带上）。
+        reply.header('X-KM-Amap-Degraded', '1');
+        reply.header('X-KM-Amap-Retry', String(retries));
+        logProxy(502);
+        return reply.code(502).send(common.fail(50001, '地图服务暂不可用'));
+      }
+      logProxy(last.status);
+      return reply.code(last.status).send(last.payload);
     } catch (err) {
-      // 绝不打印 err.message：其中可能含带 jscode 的 URL。
+      // 兜底：绝不打印 err.message（可能含带 jscode 的 URL）。
+      reply.header('Cache-Control', 'no-store');
       logProxy(502);
       return reply.code(502).send(common.fail(50001, '地图服务暂不可用'));
-    } finally {
-      clearTimeout(timer);
     }
   });
 }
 
-module.exports = { register, checkPathWhitelist, appendJscode, rateLimit, resetRateLimiter };
+module.exports = { register, classifyUpstream, checkPathWhitelist, appendJscode, rateLimit, resetRateLimiter };

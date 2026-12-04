@@ -152,6 +152,22 @@ const config = {
   AMAP_SERVICE_HOST: process.env.AMAP_SERVICE_HOST || '/_AMapService',
   AMAP_PROXY_RATE_PER_MIN: Number(process.env.AMAP_PROXY_RATE_PER_MIN || 60),
   AMAP_PROXY_TIMEOUT_MS: Number(process.env.AMAP_PROXY_TIMEOUT_MS || 8000),
+  /**
+   * 高德「限流/配额」类业务码（infocode，字符串）白名单，命中即判为 throttled 走透明重试。
+   * 来源：高德 Web 服务 API 约定 infocode=10001/10002/10003/10004 等为 KEY 配额/访问频率相关；
+   * 这里取其中明确的「请求过于频繁 / 配额不足」类码作默认。不确定具体码时以 HTTP 状态为准，
+   * 绝不把普通业务失败（如 INVALID_PARAMS）误判为限流。可用 env 逗号分隔覆盖，便于运维按实际码调整。
+   */
+  AMAP_THROTTLE_INFOCODES: String(process.env.AMAP_THROTTLE_INFOCODES ||
+    '10001,10002,10003,10004').split(',').map((s) => s.trim()).filter(Boolean),
+  /** 代理层透明重试次数（同密钥对，默认 2 次；0 关闭重试）。 */
+  AMAP_PROXY_RETRY: Number(process.env.AMAP_PROXY_RETRY || 2),
+  /**
+   * 代理层重试退避序列（毫秒，逗号分隔，逐次递增），第 n 次重试取第 n 项、超出取末项。
+   * 默认 150ms/400ms；可用 env 覆盖，重启生效。
+   */
+  AMAP_PROXY_RETRY_DELAYS: String(process.env.AMAP_PROXY_RETRY_DELAYS || '150,400')
+    .split(',').map((s) => Number(s.trim())).filter((n) => Number.isFinite(n) && n >= 0),
   MAP_KEY_TTL_MS: Number(process.env.MAP_KEY_TTL_MS || 5 * 60 * 1000),
   // 前端解密封装用的对称密钥（base64 编码、解码后 32 字节），仅从 env 读取、不落盘、不打印。
   // 注意：该值随前端部署、DevTools 可读，只提升防静态扫描能力，不是密文箱主密钥，也不是运行时安全边界。

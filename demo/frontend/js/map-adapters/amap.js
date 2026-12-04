@@ -91,6 +91,20 @@
     this.coordIndex = {};
     this.onBuildingCb = null;
     this.clickHandler = null;
+    /** 楼栋覆盖物容器（键为 feature id，值为 AMap.Marker），便于幂等重绘与销毁。 */
+    this.buildingMarkers = {};
+    /** 闪动定时器句柄（单个，重入先清后建）。 */
+    this.flashTimer = null;
+    /** 闪动覆盖物数组（每轮结束统一移除）。 */
+    this.flashOverlays = [];
+    /** 路线覆盖物（AMap.Polyline），由 clearRoute 幂等清理。 */
+    this.routeOverlay = null;
+    /** 局部 fetch 钩子的原始引用（用于 destroy 幂等恢复）。 */
+    this.origFetch = null;
+    /** 本实例安装的钩子函数引用（仅当全局 fetch 仍是它时才恢复）。 */
+    this.__installedFetch = null;
+    /** 降级提示节流时间戳（同一会话 30s 内最多提示一次）。 */
+    this.lastDegradedToastMs = 0;
   }
 
   /**
@@ -103,6 +117,8 @@
   AmapProvider.prototype.init = function (opts) {
     var self = this;
     var options = opts || {};
+    // 局部 fetch 钩子：仅观察 /_AMapService 响应的降级标记，不改响应体、不弹全局 loading。
+    this.installFetchHook(String(options.serviceHost || '/_AMapService'));
     this.container = options.container || 'map';
     this.buildings = Array.isArray(options.buildings) ? options.buildings : [];
     this.coordIndex = {};
@@ -138,6 +154,8 @@
             mapStyle: 'amap://styles/normal'
           });
           self.instance = self.map;
+          // 地图 ready 后绘制已下发的楼栋标注（数据为空时本方法静默返回，零回归）。
+          self.renderBuildings();
           settled = true;
           clearTimeout(timer);
           resolve(self);
@@ -158,6 +176,58 @@
   };
 
   /**
+   * 安装局部 fetch 钩子：只观察 URL 含 serviceHost（/_AMapService）的响应，
+   * 读取 X-KM-Amap-Degraded=1 时弹一次友好 toast（30 秒节流，避免限流期刷屏）。
+   * 仅透传原 Response，不改响应体、不干扰其他 fetch、不触发全局 loading
+   * （SDK 请求不经过 api.js，属 vendor_request）。重复安装幂等；失败静默降级。
+   * @param {string} serviceHost 高德代理前缀（如 /_AMapService）
+   * @returns {void}
+   */
+  AmapProvider.prototype.installFetchHook = function (serviceHost) {
+    if (this.origFetch || typeof global.fetch !== 'function') return;
+    var self = this;
+    var host = String(serviceHost || '/_AMapService');
+    var original = global.fetch;
+    this.origFetch = original;
+    global.fetch = function (input, init) {
+      var reqUrl = (typeof input === 'string') ? input : (input && input.url) || '';
+      return original.apply(global, arguments).then(function (response) {
+        try {
+          if (String(reqUrl).indexOf(host) >= 0 && response && typeof response.headers.get === 'function' &&
+              response.headers.get('X-KM-Amap-Degraded') === '1') {
+            var now = Date.now();
+            if (now - self.lastDegradedToastMs >= 30000) {
+              self.lastDegradedToastMs = now;
+              var api = global.KM_API;
+              if (api && typeof api.toast === 'function') {
+                api.toast('地图服务繁忙，已自动重试，部分数据可能延迟', 'info');
+              }
+            }
+          }
+        } catch (err) {
+          /* 观察失败绝不干扰响应本身 */
+        }
+        return response;
+      });
+    };
+    this.__installedFetch = global.fetch;
+  };
+
+  /**
+   * 卸载局部 fetch 钩子并复位节流状态（幂等）：destroy/回退时调用，保证无残留监听。
+   * 仅当全局 fetch 仍是本实例安装的那一个时才恢复，避免误恢复他人后续安装的钩子。
+   * @returns {void}
+   */
+  AmapProvider.prototype.uninstallFetchHook = function () {
+    if (this.origFetch && global.fetch === this.__installedFetch) {
+      global.fetch = this.origFetch;
+    }
+    this.origFetch = null;
+    this.__installedFetch = null;
+    this.lastDegradedToastMs = 0;
+  };
+
+  /**
    * 当前缩放级别（高德标准 Z，恒等口径）。
    * @returns {number} 缩放级别；未初始化返回 0
    */
@@ -175,6 +245,186 @@
   AmapProvider.prototype.setCenter = function (lng, lat) {
     if (!this.map || typeof this.map.setCenter !== 'function') return;
     this.map.setCenter([Number(lng), Number(lat)]);
+  };
+
+  /**
+   * 设置地图缩放级别（高德标准 Z，入参先经 normalizeZoom 归一化）。
+   * @param {number} z 缩放级别；非有限值忽略
+   * @returns {void}
+   */
+  AmapProvider.prototype.setZoom = function (z) {
+    if (!this.map || typeof this.map.setZoom !== 'function') return;
+    var level = this.normalizeZoom(z);
+    if (level > 0) this.map.setZoom(level);
+  };
+
+  /**
+   * 平滑定位到 WGS84 经纬度：先纠偏到高德坐标，再 setCenter + 街区级缩放。
+   * 供 index.js 的 focusPoint 在 amap 轨调用（矢量/Leaflet 轨不走本方法）。
+   * @param {number} lat 纬度（WGS84）
+   * @param {number} lng 经度（WGS84）
+   * @param {number} [zoom] 目标缩放级别，默认 15（街区级）
+   * @returns {void}
+   */
+  AmapProvider.prototype.focusPoint = function (lat, lng, zoom) {
+    if (!this.map) return;
+    var la = Number(lat);
+    var ln = Number(lng);
+    if (!Number.isFinite(la) || !Number.isFinite(ln)) return;
+    var providerXY = this.toProviderLngLat(ln, la);
+    this.setCenter(providerXY[0], providerXY[1]);
+    this.setZoom(zoom === undefined ? 15 : zoom);
+  };
+
+  /**
+   * 把后端下发的楼栋 FeatureCollection 绘制为可点击 AMap.Marker。
+   * 坐标取 properties.centroid_wgs84 经 toProviderLngLat 纠偏；每个 Marker 用
+   * setExtData({material_id, ...}) 挂载素材 ID，供现有 unwrapClick 点击复用。
+   * 数据为空/字段不全/SDK 未 ready 时静默返回，保证 offline 轨零回归。
+   * @param {Array<Object>} [features] GeoJSON Feature 数组；省略时用 init 传入的 this.buildings
+   * @returns {number} 实际绘制的楼栋数量
+   */
+  AmapProvider.prototype.renderBuildings = function (features) {
+    if (!this.map || typeof global.AMap === 'undefined' || !global.AMap.Marker) return 0;
+    var list = Array.isArray(features) ? features : (Array.isArray(this.buildings) ? this.buildings : []);
+    var self = this;
+    // 幂等：先移除上一轮楼栋 Marker，避免重复绘制叠加。
+    Object.keys(this.buildingMarkers).forEach(function (key) {
+      try { self.map.remove(self.buildingMarkers[key]); } catch (err) { /* 移除失败不阻断重绘 */ }
+    });
+    this.buildingMarkers = {};
+    var drawn = 0;
+    list.forEach(function (feature, idx) {
+      if (!feature || feature.type !== 'Feature') return;
+      var props = feature.properties || {};
+      var centroid = props.centroid_wgs84 || [];
+      var xy = null;
+      var geom = feature.geometry || {};
+      if (geom.type === 'Point' && Array.isArray(geom.coordinates) && geom.coordinates.length === 2) {
+        // 后端已按当前 provider 纠偏下发，优先直接用 geometry.coordinates。
+        xy = [Number(geom.coordinates[0]), Number(geom.coordinates[1])];
+      } else if (Array.isArray(centroid) && centroid.length === 2) {
+        xy = self.toProviderLngLat(centroid[0], centroid[1]);
+      }
+      if (!xy || !Number.isFinite(xy[0]) || !Number.isFinite(xy[1])) return;
+      var materialId = props.material_id ? String(props.material_id) : '';
+      var label = props.name ? String(props.name) : '楼栋';
+      try {
+        var marker = new global.AMap.Marker({
+          position: xy,
+          title: label,
+          // 自定义内容：红色楼栋方块 + 名称，完全本地生成，不请求任何外部资源。
+          content: '<div class="km-building-marker"><span class="km-building-dot"></span>' +
+            '<span class="km-building-label">' + label.replace(/[<>&"]/g, '') + '</span></div>',
+          offset: new global.AMap.Pixel(-8, -8),
+          raiseOnDrag: false
+        });
+        // 挂载素材 ID 与原始属性：点击时 unwrapClick 直接读取，复用既有详情链路。
+        marker.setExtData({ material_id: materialId, name: label, category: props.category || '' });
+        // 高德中 Marker 点击事件 target 才是 Marker，需单独绑定；构造与 map click 同形事件复用 unwrapClick。
+        marker.on('click', function () {
+          var info = self.unwrapClick({ target: marker });
+          if (info.material_id && typeof self.onBuildingCb === 'function') self.onBuildingCb(info);
+        });
+        self.map.add(marker);
+        var key = props.id || props.poi_id || ('b_' + idx);
+        self.buildingMarkers[key] = marker;
+        drawn += 1;
+      } catch (err) {
+        /* 单个 Marker 构造失败不影响其他楼栋 */
+      }
+    });
+    return drawn;
+  };
+
+  /**
+   * 点位闪动：在纠偏坐标处放置脉冲文字 + 光圈，3.9 秒后自动移除。
+   * 供 index.js 的 flashPoint/flashRegion 在 amap 轨调用。
+   * @param {string} name 展示名称（行政区名或点位名）
+   * @param {number} lat 纬度（WGS84）
+   * @param {number} lng 经度（WGS84）
+   * @returns {void}
+   */
+  AmapProvider.prototype.flash = function (name, lat, lng) {
+    if (!this.map || typeof global.AMap === 'undefined') return;
+    this.clearFlash();
+    var la = Number(lat);
+    var ln = Number(lng);
+    if (!Number.isFinite(la) || !Number.isFinite(ln)) return;
+    var xy = this.toProviderLngLat(ln, la);
+    var self = this;
+    try {
+      var label = String(name || '知识点').replace(/[<>&"]/g, '');
+      var marker = new global.AMap.Marker({
+        position: xy,
+        content: '<div class="km-region-pulse">' + label + '</div>',
+        offset: new global.AMap.Pixel(-40, -14),
+        interactive: false
+      });
+      var circle = new global.AMap.Circle({
+        center: xy,
+        radius: 260,
+        strokeColor: '#B23A2E',
+        strokeWeight: 2,
+        fillColor: '#B23A2E',
+        fillOpacity: 0.2
+      });
+      this.map.add([marker, circle]);
+      this.flashOverlays = [marker, circle];
+      this.flashTimer = setTimeout(function () { self.clearFlash(); }, 3900);
+    } catch (err) {
+      /* 闪动失败不影响定位主链路 */
+    }
+  };
+
+  /** 清除当前闪动覆盖物与定时器（幂等）。 */
+  AmapProvider.prototype.clearFlash = function () {
+    if (this.flashTimer) {
+      clearTimeout(this.flashTimer);
+      this.flashTimer = null;
+    }
+    if (this.map && this.flashOverlays.length) {
+      try { this.map.remove(this.flashOverlays); } catch (err) { /* 移除失败忽略 */ }
+    }
+    this.flashOverlays = [];
+  };
+
+  /**
+   * 绘制路线折线：用 AMap.Polyline 一次性绘制（高德原生对象，无需额外插件）。
+   * 兼容性对齐矢量轨 drawRoute 接口；路线点先纠偏到高德坐标。
+   * @param {Object} route 路线对象，path 为 [{lat, lng}, ...]
+   * @returns {void}
+   */
+  AmapProvider.prototype.drawRoute = function (route) {
+    this.clearRoute();
+    if (!this.map || typeof global.AMap === 'undefined' || !global.AMap.Polyline) return;
+    if (!route || !Array.isArray(route.path) || route.path.length < 2) return;
+    var self = this;
+    var path = route.path.map(function (p) {
+      return self.toProviderLngLat(Number(p.lng), Number(p.lat));
+    });
+    try {
+      this.routeOverlay = new global.AMap.Polyline({
+        path: path,
+        strokeColor: '#B23A2E',
+        strokeWeight: 4,
+        strokeOpacity: 0.95
+      });
+      this.map.add(this.routeOverlay);
+      if (typeof this.map.setFitView === 'function') {
+        this.map.setFitView([this.routeOverlay], false, [60, 60, 60, 60]);
+      }
+    } catch (err) {
+      this.routeOverlay = null;
+    }
+  };
+
+  /** 清除路线覆盖物（幂等）。 */
+  AmapProvider.prototype.clearRoute = function () {
+    if (this.map && this.routeOverlay) {
+      try { this.map.remove(this.routeOverlay); } catch (err) { /* 移除失败忽略 */ }
+    }
+    this.routeOverlay = null;
   };
 
   /**
@@ -265,6 +515,16 @@
     if (this.map && this.clickHandler && typeof this.map.off === 'function') {
       this.map.off('click', this.clickHandler);
     }
+    // 恢复原始 fetch 并清节流状态，保证回退 offline 后无残留钩子。
+    this.uninstallFetchHook();
+    // 先清联动覆盖物，再销毁实例，保证回退后无残留监听与定时器。
+    this.clearFlash();
+    this.clearRoute();
+    var self = this;
+    Object.keys(this.buildingMarkers).forEach(function (key) {
+      try { self.map.remove(self.buildingMarkers[key]); } catch (err) { /* 忽略 */ }
+    });
+    this.buildingMarkers = {};
     if (this.map && typeof this.map.destroy === 'function') {
       try { this.map.destroy(); } catch (err) { /* 销毁失败不阻断回退 */ }
     }
